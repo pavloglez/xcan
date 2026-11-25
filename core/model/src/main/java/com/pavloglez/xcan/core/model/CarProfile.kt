@@ -6,5 +6,6 @@ data class CarProfile(
     val make: String,
     val model: String,
     val year: Int,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val odometerKm: Int = 192015
 )

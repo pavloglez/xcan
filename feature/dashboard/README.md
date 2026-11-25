@@ -1,41 +1,8 @@
 # Dashboard Feature Module (`:feature:dashboard`)
 
-The `:feature:dashboard` module is the primary cockpit interface of XCan, presenting real-time vehicle telemetry, dynamic gauge visualizations, vehicle switching, and live logging controls.
+The `:feature:dashboard` module implements the Stitch **Live Telemetry Dashboard** and **Live Telemetry Track Mode** cockpits.
 
 ## Architecture Role
-
-### Presentation Layer (`presentation/`)
-All ViewModels, UI state contracts, and intents are housed inside the `com.pavloglez.xcan.feature.dashboard.presentation` package and guarded by automated Konsist Clean Architecture assertions (`KonsistArchitectureTest`).
-
-### Multi-ViewModel Architecture
-- **`DashboardViewModel`**:
-  - Exposes `DashboardUIState` tracking active telemetry values (Speed, RPM, Coolant Temp, Boost, Engine Load, Throttle).
-  - Handles sensor PID toggle intents and synchronizes active polling lists with `:core:bluetooth`.
-- **`ConnectionViewModel`**:
-  - Manages BLE peripheral scanning, pairing, and connection status transitions.
-  - Exposes human-readable communication logs for real-time diagnostic terminal streaming.
-- **`LoggingViewModel`**:
-  - Interfaces with the foreground `LoggingService` via `LoggingRepository`.
-  - Dispatches Start, Pause, Resume, and Stop commands for drive recording sessions.
-- **`CarProfileViewModel`**:
-  - Coordinates vehicle profile creation, selection, and active car persistence via `CarRepository`.
-
-### UI Components & Visualizations
-- **Custom Canvas `TelemetryDial`**:
-  - High-performance circular dials drawn directly onto Compose `Canvas` using sweep gradients, calibrated tick marks, numerical digital readouts, and animated needle sweeps.
-  - Zero-allocation drawing pipeline designed to sustain smooth 60+ FPS rendering under rapid telemetry streams.
-- **`DashboardConfigBottomSheet`**:
-  - Modal sheet enabling users to select individual OBD-II sensors and trigger dynamic SAE J1979 ECU PID discovery rescans.
-- **`CarPickerBottomSheet`**:
-  - Vehicle switcher allowing instantaneous transitions between registered car profiles.
-- **`LogFloatingControl`**:
-  - Floating pill overlay displaying drive recording elapsed time with tactile pause, resume, and stop buttons.
-- **`ConnectionLogsDialog`**:
-  - Real-time diagnostic console displaying raw ELM327 hexadecimal transactions and latency metrics.
-
-## Dependencies
-- `:core:bluetooth`
-- `:core:data`
-- `:core:ui`
-- `:core:model`
-
+- **`DashboardViewModel`**: Combines live OBD-II `TelemetryFrame`s, `LinkMetrics` (voltage, RTT latency, Hz, protocol), optional GPS `GeoFix` (`LocationTelemetrySource`), accelerometer G-force (`MotionSensorSource`), `GearEstimator` (`PID 01A4` + speed/RPM fallback), session min/max/peak tracking, rolling 60-sample trace buffer, freeze-frame snapshot toggle, and `TrackSessionTracker` (manual `[MARK LAP]` + automatic GPS Start/Finish gate auto-splits & best-lap deltas).
+- **`StandardTelemetryContent`**: Vehicle metadata bar, BLE link module, 6-instrument Stitch Bento (`RPM` 16-segment meter, `SPEED` wireframe dial + gear, `LOAD` vertical ladder, `ECT` thermal bar, `IAT` + ambient delta & `MAP`, `MAF` live `OscilloscopeTrace` + `AFR`), extra custom PIDs, and `[REC LOG]` / `[FREEZE FRAME]` hardware action strip.
+- **`TrackModeContent`**: Lap clock & delta banner, 12-segment shift-light array, Chalk gear plate + ground speed, 2×2 engine vitals (`ECT`, `OIL 015C`, `IAT`, `VOLT`) + `TPS`/IMU G-force bar, and `[MARK LAP]` / `[PIT IN]` triggers.

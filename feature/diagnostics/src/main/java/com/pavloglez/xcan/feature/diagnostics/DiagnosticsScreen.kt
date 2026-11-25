@@ -1,53 +1,86 @@
 package com.pavloglez.xcan.feature.diagnostics
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pavloglez.xcan.core.bluetooth.ConnectionStatus
+import com.pavloglez.xcan.core.model.DiagnosticTroubleCode
+import com.pavloglez.xcan.core.model.DtcType
+import com.pavloglez.xcan.core.model.FreezeFrameSnapshot
+import com.pavloglez.xcan.core.model.ImReadinessStatus
+import com.pavloglez.xcan.core.model.MonitorState
+import com.pavloglez.xcan.core.model.ReadinessMonitor
+import com.pavloglez.xcan.core.ui.components.ChassisPanel
+import com.pavloglez.xcan.core.ui.components.LinkFooterStrip
+import com.pavloglez.xcan.core.ui.components.ModuleHeader
+import com.pavloglez.xcan.core.ui.components.StatusPill
+import com.pavloglez.xcan.core.ui.components.TactileKey
+import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.theme.Amber
+import com.pavloglez.xcan.core.ui.theme.Chalk
+import com.pavloglez.xcan.core.ui.theme.ChassisLowest
+import com.pavloglez.xcan.core.ui.theme.ChassisSurface
+import com.pavloglez.xcan.core.ui.theme.GridGray
+import com.pavloglez.xcan.core.ui.theme.LedRed
+import com.pavloglez.xcan.core.ui.theme.RacingGreen
+import com.pavloglez.xcan.core.ui.theme.SubGridText
+import com.pavloglez.xcan.core.ui.theme.TelemetryType
+import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanTheme
+import com.pavloglez.xcan.core.ui.theme.XCanTokens
 import com.pavloglez.xcan.feature.diagnostics.presentation.DiagnosticsIntent
 import com.pavloglez.xcan.feature.diagnostics.presentation.DiagnosticsState
 import com.pavloglez.xcan.feature.diagnostics.presentation.DiagnosticsViewModel
 import com.pavloglez.xcan.feature.diagnostics.presentation.ScanStatus
-
-import androidx.compose.foundation.background
-import androidx.compose.material3.MaterialTheme
-import com.pavloglez.xcan.core.ui.components.pressBounce
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import com.pavloglez.xcan.core.ui.LocalHazeState
-import dev.chrisbanes.haze.hazeSource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pavloglez.xcan.core.model.DiagnosticTroubleCode
-import com.pavloglez.xcan.core.model.DtcType
-import com.pavloglez.xcan.core.ui.components.GlassTopAppBar
-import com.pavloglez.xcan.core.ui.theme.DeepCharcoal
-import com.pavloglez.xcan.core.ui.theme.ElectricBlue
-import androidx.compose.ui.tooling.preview.Preview
-import com.pavloglez.xcan.core.ui.theme.XCanTheme
-import androidx.compose.ui.res.stringResource
-import com.pavloglez.xcan.core.ui.R
+import com.pavloglez.xcan.feature.diagnostics.ui.DtcScanningContent
+import java.util.Locale
 
 @Composable
 fun DiagnosticsRoute(
+    onOpenCanBus: () -> Unit = {},
     viewModel: DiagnosticsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
     DiagnosticsScreen(
         state = state,
         onScanClicked = { viewModel.onIntent(DiagnosticsIntent.ScanFaultCodes) },
-        onClearClicked = { viewModel.onIntent(DiagnosticsIntent.ClearFaultCodes) }
+        onClearClicked = { viewModel.onIntent(DiagnosticsIntent.ClearFaultCodes) },
+        onReadFreezeFrame = { viewModel.onIntent(DiagnosticsIntent.ReadFreezeFrame) },
+        onToggleHoldScan = { viewModel.onIntent(DiagnosticsIntent.ToggleHoldScan) },
+        onAbortScan = { viewModel.onIntent(DiagnosticsIntent.AbortScan) },
+        onOpenCanBus = onOpenCanBus
     )
 }
 
@@ -55,191 +88,509 @@ fun DiagnosticsRoute(
 fun DiagnosticsScreen(
     state: DiagnosticsState,
     onScanClicked: () -> Unit,
-    onClearClicked: () -> Unit
+    onClearClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+    onReadFreezeFrame: () -> Unit = {},
+    onToggleHoldScan: () -> Unit = {},
+    onAbortScan: () -> Unit = {},
+    onOpenCanBus: () -> Unit = {}
 ) {
-    var showClearDialog by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
 
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text(stringResource(R.string.dialog_title_clear_fault_codes)) },
-            text = { Text(stringResource(R.string.dialog_message_clear_fault_codes)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearDialog = false
-                        onClearClicked()
-                    }
-                ) {
-                    Text(stringResource(R.string.btn_clear_codes), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
-    }
-
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = DeepCharcoal,
-        topBar = {
-            GlassTopAppBar(title = stringResource(R.string.title_vehicle_diagnostics))
-        }
-    ) { innerPadding ->
-        Box(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ChassisSurface)
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(DeepCharcoal)
-                .hazeSource(LocalHazeState.current)
+                .verticalScroll(scrollState)
+                .padding(
+                    horizontal = XCanTokens.ScreenMargin,
+                    vertical = XCanTokens.SpaceMd
+                ),
+            verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-            if (!state.isConnected) {
-                Text(
-                    text = stringResource(R.string.prompt_connect_adapter_to_scan),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp)
+            if (state.scanStatus == ScanStatus.SCANNING) {
+                DtcScanningContent(
+                    state = state,
+                    onToggleHold = onToggleHoldScan,
+                    onAbortScan = onAbortScan
                 )
             } else {
-                val scanInteraction = remember { MutableInteractionSource() }
-                Button(
-                    onClick = onScanClicked,
-                    enabled = state.scanStatus != ScanStatus.SCANNING && state.scanStatus != ScanStatus.CLEARING,
-                    interactionSource = scanInteraction,
-                    colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp).pressBounce(scanInteraction)
+                // 1. OVERVIEW CHASSIS PANEL
+                DtcOverviewPanel(state = state)
+
+                // 2. TACTILE HARDWARE CONTROL BAR
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
                 ) {
-                    if (state.scanStatus == ScanStatus.SCANNING) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.btn_scanning))
-                    } else {
-                        Text(stringResource(R.string.btn_scan_faults))
-                    }
+                    TactileKey(
+                        label = "Scan for Faults",
+                        indexTag = "[01] READ",
+                        subLabel = if (state.scanStatus == ScanStatus.SUCCESS) "RE-SCAN" else "MODE 03/07/0A",
+                        icon = Icons.Filled.Refresh,
+                        variant = TactileKeyVariant.CHALK,
+                        enabled = state.isConnected && state.scanStatus != ScanStatus.CLEARING,
+                        testTag = "btn_scan_dtcs",
+                        onClick = onScanClicked,
+                        modifier = Modifier.weight(1.2f)
+                    )
+                    TactileKey(
+                        label = "CLEAR ALL",
+                        indexTag = "[!] HAZARD",
+                        subLabel = "MODE 04",
+                        icon = Icons.Filled.DeleteForever,
+                        variant = TactileKeyVariant.VERMILION,
+                        enabled = state.isConnected && state.faultCodes.isNotEmpty() && state.scanStatus != ScanStatus.CLEARING,
+                        testTag = "btn_clear_dtcs",
+                        onClick = { showClearConfirm = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TactileKey(
+                        label = "FRAME",
+                        indexTag = "[02] SNAP",
+                        subLabel = "MODE 02",
+                        icon = Icons.Filled.CameraAlt,
+                        enabled = state.isConnected,
+                        testTag = "btn_read_freeze_frame",
+                        onClick = onReadFreezeFrame,
+                        modifier = Modifier.weight(0.9f)
+                    )
                 }
-                
-                if (state.faultCodes.isNotEmpty()) {
-                    val clearInteraction = remember { MutableInteractionSource() }
-                    Button(
-                        onClick = { showClearDialog = true },
-                        enabled = state.scanStatus != ScanStatus.SCANNING && state.scanStatus != ScanStatus.CLEARING,
-                        interactionSource = clearInteraction,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp).pressBounce(clearInteraction)
+
+                // 3. INLINE CHALK CONFIRMATION PLATE (replaces generic dialog)
+                if (showClearConfirm) {
+                    ChassisPanel(
+                        inverted = true,
+                        accentBorderColor = Vermilion,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (state.scanStatus == ScanStatus.CLEARING) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ModuleHeader(
+                                indexTag = "[!]",
+                                title = "CONFIRM ECU DTC ERASE",
+                                inverted = true
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.btn_clearing))
-                        } else {
-                            Text(stringResource(R.string.btn_clear_fault_codes))
+                            Text(
+                                text = "Clears stored/pending trouble codes, turns off MIL check-engine lamp, and resets OBD-II readiness drive-cycle monitors.",
+                                style = TelemetryType.BodySm,
+                                color = ChassisLowest
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TactileKey(
+                                    label = "CANCEL",
+                                    onClick = { showClearConfirm = false },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TactileKey(
+                                    label = "CONFIRM CLEAR",
+                                    variant = TactileKeyVariant.VERMILION,
+                                    testTag = "btn_confirm_clear_dtcs",
+                                    onClick = {
+                                        showClearConfirm = false
+                                        onClearClicked()
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            when (state.scanStatus) {
-                ScanStatus.IDLE -> {
-                    // Show nothing or a placeholder
-                }
-                ScanStatus.SCANNING -> {
-                    // Handled in the button
-                }
-                ScanStatus.SUCCESS -> {
-                    if (state.faultCodes.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.msg_no_fault_codes_detected),
-                            color = Color.Green,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    } else {
-                        FaultCodeList(faultCodes = state.faultCodes)
+                // 4. DISCONNECTED / HEALTHY / ERROR / FAULT REGISTRY
+                when {
+                    !state.isConnected -> {
+                        ChassisPanel(inverted = true, modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ModuleHeader(
+                                    indexTag = "[LINK DOWN]",
+                                    title = "ADAPTER NOT CONNECTED",
+                                    inverted = true
+                                )
+                                Text(
+                                    text = "Please connect to the OBD2 adapter to run a scan.",
+                                    style = TelemetryType.BodyMd,
+                                    color = ChassisLowest
+                                )
+                            }
+                        }
+                    }
+                    state.scanStatus == ScanStatus.ERROR -> {
+                        ChassisPanel(accentBorderColor = LedRed, modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ModuleHeader(
+                                    indexTag = "[ERR]",
+                                    title = "BUS COMMUNICATION FAULT",
+                                    trailingText = "RETRY"
+                                )
+                                Text(
+                                    text = "ECU interrogation timed out or returned BUS ERROR. Verify ignition is ON.",
+                                    style = TelemetryType.BodySm,
+                                    color = Chalk
+                                )
+                            }
+                        }
+                    }
+                    state.scanStatus == ScanStatus.SUCCESS && state.faultCodes.isEmpty() -> {
+                        ChassisPanel(accentBorderColor = RacingGreen, modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ModuleHeader(
+                                    indexTag = "[OK]",
+                                    title = "ZERO FAULTS REGISTERED",
+                                    trailingText = "VERIFIED",
+                                    trailingColor = RacingGreen
+                                )
+                                Text(
+                                    text = "No fault codes detected. Your vehicle is healthy!",
+                                    style = TelemetryType.BodyMd,
+                                    color = Chalk
+                                )
+                            }
+                        }
                     }
                 }
-                ScanStatus.ERROR -> {
+
+                if (state.faultCodes.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "RECORDED FAULT REGISTRY [%02d]", state.faultCodes.size),
+                            style = TelemetryType.LabelMd,
+                            color = Chalk
+                        )
+                        Text(
+                            text = "SORT: SEVERITY",
+                            style = TelemetryType.LabelSm,
+                            color = SubGridText
+                        )
+                    }
+
+                    state.faultCodes.forEachIndexed { idx, dtc ->
+                        val attachSnapshot = state.freezeFrame?.takeIf {
+                            it.triggerDtc == dtc.code || (idx == 0 && it.hasAnyTelemetry)
+                        }
+                        FaultCodeChassisCard(
+                            index = idx + 1,
+                            dtc = dtc,
+                            freezeFrame = attachSnapshot
+                        )
+                    }
+                } else if (state.freezeFrame != null && state.freezeFrame.hasAnyTelemetry) {
+                    FreezeFrameRibbon(snapshot = state.freezeFrame)
+                }
+
+                // 5. OBD-II I/M READINESS MONITORS MATRIX (Mode 0101)
+                ImReadinessMatrixPanel(readiness = state.readiness)
+
+                // 6. LAUNCH RAW CAN BUS SCANNER
+                TactileKey(
+                    label = "OPEN CAN BUS NETWORK SCANNER",
+                    indexTag = "[ISO 11898]",
+                    subLabel = "PHYSICAL ECU TOPOLOGY & HEX SNIFFER",
+                    icon = Icons.Filled.Radar,
+                    testTag = "btn_open_can_bus",
+                    onClick = onOpenCanBus,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                LinkFooterStrip(
+                    isConnected = state.isConnected,
+                    protocolLabel = state.protocolName,
+                    supplyVoltage = state.batteryVoltage,
+                    latencyMs = state.latencyMs
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun DtcOverviewPanel(state: DiagnosticsState) {
+    val headerStatus = when (state.scanStatus) {
+        ScanStatus.SUCCESS -> "[ DTC SCAN COMPLETED ]"
+        ScanStatus.CLEARING -> "[ ERASING ECU MEMORY... ]"
+        ScanStatus.ERROR -> "[ SCAN ERROR ]"
+        else -> "[ DIAGNOSTIC STANDBY ]"
+    }
+
+    ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = headerStatus,
+                    style = TelemetryType.LabelMd,
+                    color = if (state.faultCodes.isNotEmpty()) Vermilion else Chalk
+                )
+                Text(
+                    text = state.activeVehicleName.uppercase(),
+                    style = TelemetryType.LabelSm,
+                    color = SubGridText
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
                     Text(
-                        text = stringResource(R.string.error_diagnostics_scan_failed),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyLarge
+                        text = if (state.faultCodes.isEmpty()) "FAULT COUNTER" else "ACTIVE FAULTS DETECTED",
+                        style = TelemetryType.LabelSm,
+                        color = SubGridText
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%02d REGISTERED", state.faultCodes.size),
+                        style = TelemetryType.HeadlineLg,
+                        color = if (state.faultCodes.isNotEmpty()) Vermilion else Chalk
                     )
                 }
-                ScanStatus.CLEARING -> {
-                    // Handled in the clear button
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("ECU ADDR: 0x7E0", style = TelemetryType.LabelSm, color = SubGridText)
+                    Text("PROTO: ${state.protocolName}", style = TelemetryType.LabelSm, color = Chalk)
                 }
             }
-        }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MetricCountCell(
+                    label = "MIL LAMP",
+                    value = if (state.isMilOn) "ACTIVE" else "OFF",
+                    valueColor = if (state.isMilOn) Vermilion else RacingGreen,
+                    modifier = Modifier.weight(1.2f)
+                )
+                MetricCountCell(
+                    label = "STORED CODES",
+                    value = String.format(Locale.US, "%02d", state.storedCodes.size),
+                    valueColor = if (state.storedCodes.isNotEmpty()) Vermilion else Chalk,
+                    modifier = Modifier.weight(1f)
+                )
+                MetricCountCell(
+                    label = "PENDING CODES",
+                    value = String.format(Locale.US, "%02d", state.pendingCodes.size),
+                    valueColor = if (state.pendingCodes.isNotEmpty()) Amber else Chalk,
+                    modifier = Modifier.weight(1f)
+                )
+                MetricCountCell(
+                    label = "PERM CODES",
+                    value = String.format(Locale.US, "%02d", state.permanentCodes.size),
+                    valueColor = Chalk,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
 @Composable
-fun FaultCodeList(faultCodes: List<DiagnosticTroubleCode>) {
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+private fun MetricCountCell(
+    label: String,
+    value: String,
+    valueColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+            .background(ChassisLowest)
+            .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
+            .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
-        items(faultCodes) { code ->
-            FaultCodeItem(code = code)
+        Text(label, style = TelemetryType.LabelSm, color = SubGridText, maxLines = 1)
+        Text(value, style = TelemetryType.LabelLg, color = valueColor, maxLines = 1)
+    }
+}
+
+@Composable
+private fun FaultCodeChassisCard(
+    index: Int,
+    dtc: DiagnosticTroubleCode,
+    freezeFrame: FreezeFrameSnapshot?
+) {
+    val (tierLabel, tierColor) = when (dtc.type) {
+        DtcType.STORED -> "STORED" to Vermilion
+        DtcType.PENDING -> "PENDING" to Amber
+        DtcType.PERMANENT -> "PERMANENT" to LedRed
+    }
+
+    ChassisPanel(
+        accentBorderColor = tierColor.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(tierColor)
+                    )
+                    Text(
+                        text = "DTC #$index // ${dtc.type.name}",
+                        style = TelemetryType.LabelSm,
+                        color = tierColor
+                    )
+                }
+                Text(
+                    text = "[ ${dtc.subsystem} ]",
+                    style = TelemetryType.LabelSm,
+                    color = SubGridText
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = dtc.code,
+                    style = TelemetryType.HeadlineXlMobile,
+                    color = Chalk
+                )
+                StatusPill(
+                    label = tierLabel,
+                    accentColor = tierColor,
+                    textColor = tierColor
+                )
+            }
+
+            Text(
+                text = dtc.description ?: "Diagnostic Trouble Code ${dtc.code}",
+                style = TelemetryType.BodyMd,
+                color = Chalk
+            )
+
+            if (freezeFrame != null && freezeFrame.hasAnyTelemetry) {
+                FreezeFrameRibbon(snapshot = freezeFrame)
+            }
         }
     }
 }
 
 @Composable
-fun FaultCodeItem(code: DiagnosticTroubleCode) {
-    val tintColor = when (code.type) {
-        DtcType.STORED -> MaterialTheme.colorScheme.error
-        DtcType.PENDING -> Color(0xFFFFA500) // Orange
-        DtcType.PERMANENT -> MaterialTheme.colorScheme.error
-    }
-    
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+private fun FreezeFrameRibbon(snapshot: FreezeFrameSnapshot) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+            .background(ChassisLowest)
+            .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = tintColor,
-                modifier = Modifier.size(32.dp)
+            Text("TRIGGER SNAPSHOT DATA (MODE 02)", style = TelemetryType.LabelSm, color = SubGridText)
+            Text(
+                text = snapshot.triggerDtc?.let { "TRIG: $it" } ?: "FRAME 0x00",
+                style = TelemetryType.LabelSm,
+                color = Vermilion
             )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column {
-                Text(
-                    text = code.code,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = tintColor
-                )
-                Text(
-                    text = code.description ?: stringResource(R.string.dtc_unknown_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = code.type.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            FreezeMetric("RPM", snapshot.rpm?.let { "${it.toInt()}" } ?: "--")
+            FreezeMetric("SPEED", snapshot.speedKmh?.let { "${it.toInt()} KM/H" } ?: "--")
+            FreezeMetric(
+                "STFT B1",
+                snapshot.shortTermFuelTrimPercent?.let {
+                    String.format(Locale.US, "%+.1f%%", it)
+                } ?: "--"
+            )
+            FreezeMetric("ECT", snapshot.coolantCelsius?.let { "${it.toInt()}°C" } ?: "--")
+        }
+    }
+}
+
+@Composable
+private fun FreezeMetric(label: String, value: String) {
+    Column {
+        Text(label, style = TelemetryType.LabelSm, color = SubGridText)
+        Text(value, style = TelemetryType.LabelMd, color = Chalk)
+    }
+}
+
+@Composable
+private fun ImReadinessMatrixPanel(readiness: ImReadinessStatus?) {
+    val monitors = readiness?.supportedMonitors?.ifEmpty { null } ?: listOf(
+        ReadinessMonitor("MISFIRE", "MISFIRE", MonitorState.NOT_SUPPORTED),
+        ReadinessMonitor("FUEL", "FUEL SYSTEM", MonitorState.NOT_SUPPORTED),
+        ReadinessMonitor("COMP", "COMPONENTS", MonitorState.NOT_SUPPORTED),
+        ReadinessMonitor("CAT", "CATALYST", MonitorState.NOT_SUPPORTED),
+        ReadinessMonitor("EVAP", "EVAP SYSTEM", MonitorState.NOT_SUPPORTED),
+        ReadinessMonitor("O2", "O2 SENSOR", MonitorState.NOT_SUPPORTED),
+        ReadinessMonitor("EGR", "EGR SYSTEM", MonitorState.NOT_SUPPORTED)
+    )
+    val summaryText = if (readiness != null && readiness.supportedCount > 0) {
+        "${readiness.readyCount}/${readiness.supportedCount} READY"
+    } else {
+        "SCAN FOR 0101"
+    }
+
+    ChassisPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModuleHeader(
+                indexTag = "[I/M]",
+                title = "OBD-II READINESS STATUS",
+                trailingText = summaryText,
+                trailingColor = if (readiness != null && readiness.readyCount == readiness.supportedCount) RacingGreen else Amber
+            )
+
+            monitors.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    pair.forEach { mon ->
+                        val (tag, col) = when (mon.state) {
+                            MonitorState.READY -> "[ READY ]" to RacingGreen
+                            MonitorState.INCOMPLETE -> "[ UNSET ]" to Amber
+                            MonitorState.NOT_SUPPORTED -> "[ -- ]" to SubGridText
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+                                .background(ChassisLowest)
+                                .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(mon.label, style = TelemetryType.LabelSm, color = Chalk, maxLines = 1)
+                            Text(tag, style = TelemetryType.LabelSm, color = col, maxLines = 1)
+                        }
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
@@ -247,14 +598,25 @@ fun FaultCodeItem(code: DiagnosticTroubleCode) {
 
 @Preview(showBackground = true)
 @Composable
-fun DiagnosticsScreenPreview() {
+private fun DiagnosticsScreenPreview() {
     XCanTheme {
         DiagnosticsScreen(
             state = DiagnosticsState(
-                connectionStatus = com.pavloglez.xcan.core.bluetooth.ConnectionStatus.CONNECTED,
+                connectionStatus = ConnectionStatus.CONNECTED,
                 scanStatus = ScanStatus.SUCCESS,
+                activeVehicleName = "2018 Mazda 3 2.5L",
+                batteryVoltage = 14.2f,
+                latencyMs = 12L,
                 faultCodes = listOf(
-                    DiagnosticTroubleCode("P0133", "O2 Sensor Circuit Slow Response", DtcType.STORED)
+                    DiagnosticTroubleCode("P0171", "System Too Lean (Bank 1)", DtcType.STORED, "POWERTRAIN // FUEL & AIR"),
+                    DiagnosticTroubleCode("P0420", "Catalyst System Efficiency Below Threshold (Bank 1)", DtcType.PENDING, "EMISSIONS // EXHAUST")
+                ),
+                freezeFrame = FreezeFrameSnapshot(
+                    triggerDtc = "P0171",
+                    rpm = 2140f,
+                    speedKmh = 58f,
+                    shortTermFuelTrimPercent = 24.2f,
+                    coolantCelsius = 88f
                 )
             ),
             onScanClicked = {},

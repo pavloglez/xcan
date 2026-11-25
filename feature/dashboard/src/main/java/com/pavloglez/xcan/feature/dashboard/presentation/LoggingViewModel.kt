@@ -22,7 +22,7 @@ data class LoggingViewState(
 
 @HiltViewModel
 class LoggingViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val loggingRepository: LoggingRepository
 ) : ViewModel() {
 

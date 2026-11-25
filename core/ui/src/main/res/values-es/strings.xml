@@ -109,6 +109,18 @@
     <string name="error_diagnostics_scan_failed">Ocurrió un error. Intente de nuevo.</string>
     <string name="dtc_unknown_description">Código desconocido</string>
     <string name="dtc_unknown_fallback">Código de diagnóstico desconocido</string>
+    <string name="dialog_permanent_warning">Nota: Los códigos permanentes no se pueden borrar con un escáner y permanecerán hasta que la ECU verifique el sistema mediante ciclos de conducción. ¿Borrar códigos almacenados y pendientes de todos modos?</string>
+    <string name="mil_status_on">Luz Check-Engine encendida</string>
+    <string name="mil_status_off">Luz Check-Engine apagada</string>
+    <string name="dtc_confirmed_count_format">%1$d códigos confirmados</string>
+    <string name="dtc_stored_header_format">ALMACENADOS · %1$d</string>
+    <string name="dtc_stored_desc">Fallas confirmadas. Usualmente encienden la luz Check-Engine.</string>
+    <string name="dtc_pending_header_format">PENDIENTES · %1$d</string>
+    <string name="dtc_pending_desc">Detectadas en el ciclo actual o anterior, aún no confirmadas.</string>
+    <string name="dtc_permanent_header_format">PERMANENTES · %1$d</string>
+    <string name="dtc_permanent_desc">Se borran solo cuando el vehículo reevalúa el sistema satisfactoriamente.</string>
+    <string name="cd_share_dtc">Compartir reporte de diagnóstico</string>
+    <string name="cd_rescan_dtc">Reescanear códigos de falla</string>
 
     <!-- DTC Types -->
     <string name="dtc_type_stored">Almacenado</string>
@@ -128,6 +140,18 @@
     <string name="label_mileage_with_unit_format">Kilometraje (%1$s)</string>
     <string name="label_fault_code_format">Código de falla: %1$s</string>
     <string name="label_mileage_format">Kilometraje: %1$d %2$s</string>
+    <string name="label_odometer">Odómetro</string>
+    <string name="btn_update_odometer">Actualizar</string>
+    <string name="btn_read_from_car">Leer del vehículo</string>
+    <string name="header_service_schedule">PROGRAMA DE SERVICIO</string>
+    <string name="btn_add_service_schedule">+ Agregar</string>
+    <string name="msg_tap_to_record_service">Toque para registrar el último servicio</string>
+    <string name="service_remaining_format">Quedan %1$s · Quedan %2$s</string>
+    <string name="dialog_title_update_odometer">Actualizar odómetro</string>
+    <string name="dialog_title_add_schedule">Agregar programa de servicio</string>
+    <string name="label_interval_km">Intervalo (km)</string>
+    <string name="label_interval_months">Intervalo (meses)</string>
+    <string name="error_odometer_unsupported">La ECU no devolvió lectura de odómetro. Ingrese manualmente.</string>
 
     <!-- Config -->
     <string name="title_ecu_configuration">Configuración ECU</string>

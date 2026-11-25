@@ -1,102 +1,163 @@
 package com.pavloglez.xcan.core.bluetooth.internal
 
-import com.juul.kable.Characteristic
-import com.juul.kable.Peripheral
 import com.juul.kable.Scanner
-import com.juul.kable.State
-import com.juul.kable.WriteType
-import com.juul.kable.characteristicOf
-import com.juul.kable.peripheral
 import com.pavloglez.xcan.core.bluetooth.BleDataSource
 import com.pavloglez.xcan.core.bluetooth.BluetoothConstants
 import com.pavloglez.xcan.core.bluetooth.ConnectionStatus
 import com.pavloglez.xcan.core.bluetooth.DtcParser
+import com.pavloglez.xcan.core.bluetooth.ElmResponse
+import com.pavloglez.xcan.core.bluetooth.ElmTransport
+import com.pavloglez.xcan.core.bluetooth.FreezeFrameParser
+import com.pavloglez.xcan.core.bluetooth.ObdCommandScheduler
 import com.pavloglez.xcan.core.bluetooth.ObdParser
 import com.pavloglez.xcan.core.bluetooth.PidBitmapParser
+import com.pavloglez.xcan.core.bluetooth.ReadinessParser
 import com.pavloglez.xcan.core.bluetooth.ScannedDevice
+import com.pavloglez.xcan.core.bluetooth.TransportState
+import com.pavloglez.xcan.core.model.AdapterCapabilities
 import com.pavloglez.xcan.core.model.DiagnosticTroubleCode
 import com.pavloglez.xcan.core.model.DispatcherProvider
 import com.pavloglez.xcan.core.model.DtcType
+import com.pavloglez.xcan.core.model.FreezeFrameSnapshot
+import com.pavloglez.xcan.core.model.ImReadinessStatus
+import com.pavloglez.xcan.core.model.LinkMetrics
 import com.pavloglez.xcan.core.model.ObdConstants
 import com.pavloglez.xcan.core.model.ObdSensor
 import com.pavloglez.xcan.core.model.SensorRepository
+import com.pavloglez.xcan.core.model.SensorScanStatus
 import com.pavloglez.xcan.core.model.TelemetryFrame
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.scan
-import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class BleDataSourceImpl @Inject constructor(
+    private val transport: ElmTransport,
     private val sensorRepo: SensorRepository,
     private val dispatcherProvider: DispatcherProvider,
-    private val obdParser: ObdParser,
+    private val obdParser: ObdParser
 ) : BleDataSource {
 
+    private val scope = CoroutineScope(SupervisorJob() + dispatcherProvider.io)
+    private val scheduler = ObdCommandScheduler()
     private val currentSensors = mutableMapOf<String, Float>()
+    private val pollingPaused = AtomicBoolean(false)
 
-    private fun maskMac(mac: String): String {
-        return if (mac.length >= 5) "XX:XX:XX:XX:" + mac.takeLast(5) else mac
-    }
-
-    private suspend fun safeWrite(txChar: Characteristic, command: String) {
-        try {
-            peripheral?.write(txChar, (command + "\r").toByteArray(), WriteType.WithResponse)
-        } catch (e: Exception) {
-            log("Write error: ${e.message}")
-        }
-    }
-
-    private var peripheral: Peripheral? = null
     private var connectionJob: Job? = null
     private var pollingJob: Job? = null
 
-    private val _connectionState = MutableStateFlow(ConnectionStatus.DISCONNECTED)
-    override val connectionState: Flow<ConnectionStatus> = _connectionState.asStateFlow()
-
-    private val _sensorScanStatus = MutableStateFlow(com.pavloglez.xcan.core.model.SensorScanStatus.IDLE)
-    override val sensorScanStatus: Flow<com.pavloglez.xcan.core.model.SensorScanStatus> = _sensorScanStatus.asStateFlow()
+    private val _sensorScanStatus = MutableStateFlow(SensorScanStatus.IDLE)
+    override val sensorScanStatus: Flow<SensorScanStatus> = _sensorScanStatus.asStateFlow()
 
     private val _telemetry = MutableStateFlow(TelemetryFrame("init", System.currentTimeMillis(), emptyMap()))
     override val telemetry: Flow<TelemetryFrame> = _telemetry.asStateFlow()
 
-    private val _connectionLogs = MutableSharedFlow<String>(extraBufferCapacity = BluetoothConstants.LOG_BUFFER_CAPACITY)
-    override val connectionLogs: Flow<String> = _connectionLogs.asSharedFlow()
+    private val _linkMetrics = MutableStateFlow(LinkMetrics())
+    override val linkMetrics: Flow<LinkMetrics> = _linkMetrics.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + dispatcherProvider.io)
+    private val _localLogs = MutableSharedFlow<String>(extraBufferCapacity = BluetoothConstants.LOG_BUFFER_CAPACITY)
+    override val connectionLogs: Flow<String> = merge(transport.logs, _localLogs)
 
-    private var activePids = ObdConstants.DEFAULT_SELECTED_SENSORS.toList()
+    override val adapterCapabilities: StateFlow<AdapterCapabilities?> = transport.adapterCapabilities
+
+    override val connectionState: Flow<ConnectionStatus> = transport.state.map { transportState ->
+        when (transportState) {
+            TransportState.Disconnected -> ConnectionStatus.DISCONNECTED
+            TransportState.Initializing -> ConnectionStatus.CONNECTING
+            TransportState.Ready, TransportState.Monitoring -> ConnectionStatus.CONNECTED
+            is TransportState.Error -> ConnectionStatus.ERROR
+        }
+    }
+
+    init {
+        scheduler.updatePids(ObdConstants.DEFAULT_SELECTED_SENSORS.toList())
+        observeTransportLifecycle()
+    }
+
+    private fun observeTransportLifecycle() {
+        scope.launch {
+            transport.state.collect { state ->
+                when (state) {
+                    TransportState.Ready -> {
+                        probeLinkMetadata()
+                        if (pollingJob?.isActive != true) {
+                            startPolling()
+                        }
+                    }
+                    TransportState.Disconnected, is TransportState.Error -> {
+                        pollingJob?.cancel()
+                        _sensorScanStatus.value = SensorScanStatus.IDLE
+                        _linkMetrics.value = LinkMetrics()
+                    }
+                    TransportState.Initializing, TransportState.Monitoring -> {
+                        // Polling loop checks transport.state == Ready before issuing commands
+                    }
+                }
+            }
+        }
+    }
+
+    private fun probeLinkMetadata() {
+        scope.launch {
+            val protoResp = transport.execute(BluetoothConstants.CMD_DESCRIBE_PROTOCOL, 1_500L)
+            val protoName = if (protoResp is ElmResponse.Lines) {
+                protoResp.lines.firstOrNull()?.removePrefix("AUTO,")?.trim()
+            } else {
+                null
+            }
+            val voltage = readAdapterVoltage()
+            _linkMetrics.value = _linkMetrics.value.copy(
+                supplyVoltage = voltage ?: _linkMetrics.value.supplyVoltage,
+                protocolName = protoName ?: _linkMetrics.value.protocolName
+            )
+        }
+    }
+
+    private suspend fun readAdapterVoltage(): Float? {
+        val resp = transport.execute(BluetoothConstants.CMD_READ_VOLTAGE, 1_500L)
+        if (resp is ElmResponse.Lines) {
+            val raw = resp.lines.firstOrNull().orEmpty()
+            val match = Regex("([0-9]+\\.?[0-9]*)").find(raw)
+            return match?.groupValues?.getOrNull(1)?.toFloatOrNull()
+        }
+        return null
+    }
 
     override fun setPollingPids(pids: List<String>) {
-        activePids = pids
+        scheduler.updatePids(pids)
+    }
+
+    override fun setPollingPaused(paused: Boolean) {
+        pollingPaused.set(paused)
     }
 
     private fun log(message: String) {
-        scope.launch { _connectionLogs.emit(message) }
+        _localLogs.tryEmit(message)
     }
 
     override fun scanForDevices(): Flow<List<ScannedDevice>> {
         return Scanner().advertisements
             .filter { advertisement ->
-                val name = advertisement.name?.uppercase() ?: ""
+                val name = advertisement.name?.uppercase().orEmpty()
                 BluetoothConstants.BLE_NAME_FILTERS.any { name.contains(it) }
             }
             .map { ScannedDevice(it.name ?: "Unknown OBD Device", it.address) }
@@ -109,235 +170,254 @@ class BleDataSourceImpl @Inject constructor(
     override suspend fun connect(macAddress: String) {
         connectionJob?.cancel()
         pollingJob?.cancel()
-        
         connectionJob = scope.launch {
-            try {
-                log("Establishing connection with adapter $macAddress...")
-                _connectionState.value = ConnectionStatus.CONNECTING
-                peripheral = peripheral(macAddress)
-                
-                var retryCount = 0
-                while (true) {
-                    try {
-                        peripheral?.connect()
-                        break
-                    } catch (e: Exception) {
-                        retryCount++
-                        log("Connection failed (attempt $retryCount): ${e.message}")
-                        if (retryCount >= 3) {
-                            _connectionState.value = ConnectionStatus.ERROR
-                            return@launch
-                        }
-                        delay(minOf(retryCount * BluetoothConstants.BACKOFF_STEP_MS, BluetoothConstants.MAX_BACKOFF_DELAY_MS))
-                    }
-                }
-
-                log("Connected to ${maskMac(macAddress)}. Configuring adapter...")
-                _connectionState.value = ConnectionStatus.CONNECTED
-                
-                // Initialize ELM327
-                val txChar = characteristicOf(
-                    ObdParser.OBD_SERVICE_UUID.toString(),
-                    ObdParser.OBD_TX_CHARACTERISTIC_UUID.toString(),
-                )
-                
-                safeWrite(txChar, BluetoothConstants.CMD_RESET)
-                delay(BluetoothConstants.ELM_INIT_DELAY_MS)
-                safeWrite(txChar, "ATE0") // Echo off
-                safeWrite(txChar, "ATL0") // Linefeeds off
-                safeWrite(txChar, "ATS0") // Spaces off
-                safeWrite(txChar, "ATH0") // Headers off
-                safeWrite(txChar, BluetoothConstants.CMD_AUTO_PROTOCOL)
-
-                startPolling()
-
-                // Keep alive/monitor connection
-                peripheral?.state?.first { it is State.Disconnected }
-                log("Lost connection to adapter.")
-                _connectionState.value = ConnectionStatus.DISCONNECTED
-                _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.IDLE
-                pollingJob?.cancel()
-
-            } catch (e: Exception) {
-                log("Critical connection error: ${e.message}")
-                _connectionState.value = ConnectionStatus.ERROR
-                _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.FAILED
-            }
-        }
-    }
-
-    private fun startPolling() {
-        pollingJob?.cancel()
-        pollingJob = scope.launch {
-            val rxCharacteristic = characteristicOf(
-                ObdParser.OBD_SERVICE_UUID.toString(),
-                ObdParser.OBD_RX_CHARACTERISTIC_UUID.toString(),
-            )
-            val txCharacteristic = characteristicOf(
-                ObdParser.OBD_SERVICE_UUID.toString(),
-                ObdParser.OBD_TX_CHARACTERISTIC_UUID.toString(),
-            )
-
-            // Listen for responses in a separate loop
-            launch {
-                peripheral?.observe(rxCharacteristic)?.collect { bytes ->
-                    val response = String(bytes).trim()
-                    if (response.startsWith("41")) {
-                        obdParser.parse(response)?.let { (pid, value) ->
-                            currentSensors[pid] = value
-                            _telemetry.value = TelemetryFrame(
-                                id = UUID.randomUUID().toString(),
-                                timestampMs = System.currentTimeMillis(),
-                                sensors = currentSensors.toMap(),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Command loop
-            while (true) {
-                if (activePids.isEmpty()) {
-                    delay(BluetoothConstants.IDLE_POLL_DELAY_MS)
-                    continue
-                }
-                
-                for (pid in activePids) {
-                    safeWrite(txCharacteristic, pid)
-                    delay(BluetoothConstants.TELEMETRY_POLL_INTERVAL_MS)
-                }
-            }
+            transport.connect(macAddress)
         }
     }
 
     override suspend fun disconnect() {
         connectionJob?.cancel()
         pollingJob?.cancel()
-        scope.launch {
-            try {
-                peripheral?.disconnect()
-                log("Disconnected manually.")
-            } catch (e: Exception) {
-                log("Error during disconnect: ${e.message}")
-            } finally {
-                peripheral = null
-                _connectionState.value = ConnectionStatus.DISCONNECTED
-                _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.IDLE
+        transport.disconnect()
+    }
+
+    private fun startPolling() {
+        pollingJob?.cancel()
+        pollingJob = scope.launch {
+            var iteration = 0L
+            var windowCount = 0
+            var windowStartMs = System.currentTimeMillis()
+            while (isActive) {
+                if (pollingPaused.get() || transport.state.value != TransportState.Ready) {
+                    delay(BluetoothConstants.IDLE_POLL_DELAY_MS)
+                    continue
+                }
+
+                if (iteration > 0 && iteration % BluetoothConstants.VOLTAGE_POLL_INTERVAL == 0L &&
+                    !currentSensors.containsKey(ObdConstants.PID_CONTROL_VOLTAGE)
+                ) {
+                    readAdapterVoltage()?.let { volts ->
+                        _linkMetrics.value = _linkMetrics.value.copy(supplyVoltage = volts)
+                    }
+                }
+
+                val pid = scheduler.getNextPidToPoll(iteration)
+                iteration++
+                if (pid == null) {
+                    delay(BluetoothConstants.IDLE_POLL_DELAY_MS)
+                    continue
+                }
+
+                val t0Ns = System.nanoTime()
+                val response = transport.execute(pid, BluetoothConstants.DEFAULT_COMMAND_TIMEOUT_MS)
+                val rttMs = ((System.nanoTime() - t0Ns) / 1_000_000L).coerceAtLeast(1L)
+
+                if (response is ElmResponse.Lines) {
+                    for (line in response.lines) {
+                        val trimmed = line.trim()
+                        if (trimmed.startsWith("41", ignoreCase = true)) {
+                            obdParser.parse(trimmed)?.let { (parsedPid, value) ->
+                                currentSensors[parsedPid] = value
+                                windowCount++
+                                val nowMs = System.currentTimeMillis()
+                                val elapsedWindowMs = nowMs - windowStartMs
+                                val hz = if (elapsedWindowMs >= 500L) {
+                                    val computed = (windowCount * 1000f) / elapsedWindowMs.coerceAtLeast(1L)
+                                    windowCount = 0
+                                    windowStartMs = nowMs
+                                    computed
+                                } else {
+                                    _linkMetrics.value.pollingHz
+                                }
+                                val voltage = currentSensors[ObdConstants.PID_CONTROL_VOLTAGE]
+                                    ?: _linkMetrics.value.supplyVoltage
+                                _linkMetrics.value = _linkMetrics.value.copy(
+                                    supplyVoltage = voltage,
+                                    latencyMs = rttMs,
+                                    pollingHz = hz
+                                )
+                                _telemetry.value = TelemetryFrame(
+                                    id = UUID.randomUUID().toString(),
+                                    timestampMs = nowMs,
+                                    sensors = currentSensors.toMap()
+                                )
+                            }
+                        }
+                    }
+                }
+                delay(BluetoothConstants.TELEMETRY_POLL_INTERVAL_MS)
             }
         }
     }
 
-    override suspend fun requestFaultCodes(): List<DiagnosticTroubleCode> = coroutineScope {
-        val p = peripheral ?: return@coroutineScope emptyList()
-        val rxCharacteristic = characteristicOf(
-            ObdParser.OBD_SERVICE_UUID.toString(),
-            ObdParser.OBD_RX_CHARACTERISTIC_UUID.toString(),
-        )
-        val txCharacteristic = characteristicOf(
-            ObdParser.OBD_SERVICE_UUID.toString(),
-            ObdParser.OBD_TX_CHARACTERISTIC_UUID.toString(),
-        )
+    override suspend fun requestFaultCodes(): List<DiagnosticTroubleCode> {
+        if (transport.state.value != TransportState.Ready) return emptyList()
 
-        // Helper to collect one response
-        suspend fun getResponseFor(command: String): String {
-            var result = ""
-            val job = launch {
-                p.observe(rxCharacteristic).takeWhile { bytes ->
-                    val chunk = String(bytes)
-                    result += chunk
-                    !chunk.contains(">")
-                }.collect()
-            }
-            safeWrite(txCharacteristic, command)
-            withTimeout(BluetoothConstants.DTC_REQUEST_TIMEOUT_MS) { job.join() }
-            return result
-        }
-
-        try {
-            val stored = getResponseFor(BluetoothConstants.CMD_REQUEST_STORED_DTCS)
-            val pending = getResponseFor(BluetoothConstants.CMD_REQUEST_PENDING_DTCS)
-            val permanent = getResponseFor(BluetoothConstants.CMD_REQUEST_PERMANENT_DTCS)
-            
-            val dtcs = mutableListOf<DiagnosticTroubleCode>()
-            dtcs.addAll(DtcParser.parse(stored, DtcType.STORED))
-            dtcs.addAll(DtcParser.parse(pending, DtcType.PENDING))
-            dtcs.addAll(DtcParser.parse(permanent, DtcType.PERMANENT))
-            dtcs
-        } catch (_: Exception) {
+        val wasPaused = pollingPaused.getAndSet(true)
+        return try {
+            val stored = queryDtcMode(BluetoothConstants.CMD_REQUEST_STORED_DTCS, DtcType.STORED)
+            val pending = queryDtcMode(BluetoothConstants.CMD_REQUEST_PENDING_DTCS, DtcType.PENDING)
+            val permanent = queryDtcMode(BluetoothConstants.CMD_REQUEST_PERMANENT_DTCS, DtcType.PERMANENT)
+            stored + pending + permanent
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("DTC request failed: ${e.message}")
             emptyList()
+        } finally {
+            pollingPaused.set(wasPaused)
         }
     }
 
-    override suspend fun clearFaultCodes(): Boolean = coroutineScope {
-        val p = peripheral ?: return@coroutineScope false
-        val rxCharacteristic = characteristicOf(
-            ObdParser.OBD_SERVICE_UUID.toString(),
-            ObdParser.OBD_RX_CHARACTERISTIC_UUID.toString(),
-        )
-        val txCharacteristic = characteristicOf(
-            ObdParser.OBD_SERVICE_UUID.toString(),
-            ObdParser.OBD_TX_CHARACTERISTIC_UUID.toString(),
-        )
-
-        try {
-            var result = ""
-            val job = launch {
-                p.observe(rxCharacteristic).takeWhile { bytes ->
-                    val chunk = String(bytes)
-                    result += chunk
-                    !chunk.contains(">")
-                }.collect()
+    override suspend fun requestImReadiness(): ImReadinessStatus? {
+        if (transport.state.value != TransportState.Ready) return null
+        val wasPaused = pollingPaused.getAndSet(true)
+        return try {
+            val resp = transport.execute(BluetoothConstants.CMD_READINESS_STATUS, BluetoothConstants.DTC_REQUEST_TIMEOUT_MS)
+            if (resp is ElmResponse.Lines) {
+                ReadinessParser.parse(resp.lines.joinToString("\r"))
+            } else {
+                null
             }
-            safeWrite(txCharacteristic, BluetoothConstants.CMD_CLEAR_DTCS)
-            withTimeout(BluetoothConstants.DTC_REQUEST_TIMEOUT_MS) { job.join() }
-            true
-        } catch (_: Exception) {
-            false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("Readiness request failed: ${e.message}")
+            null
+        } finally {
+            pollingPaused.set(wasPaused)
         }
     }
 
-    override suspend fun getSupportedSensors(): List<ObdSensor> = coroutineScope {
-        val p = peripheral ?: run {
-            _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.IDLE
-            return@coroutineScope emptyList()
+    override suspend fun requestFreezeFrame(): FreezeFrameSnapshot? {
+        if (transport.state.value != TransportState.Ready) return null
+        val wasPaused = pollingPaused.getAndSet(true)
+        return try {
+            val triggerDtc = queryFreezePidRaw("020200")?.let { FreezeFrameParser.parseTriggerDtc(it) }
+            val rpm = queryFreezePidRaw("020C00")?.let { FreezeFrameParser.parsePidValue(it, "0C") }
+            val speed = queryFreezePidRaw("020D00")?.let { FreezeFrameParser.parsePidValue(it, "0D") }
+            val stft = queryFreezePidRaw("020600")?.let { FreezeFrameParser.parsePidValue(it, "06") }
+            val coolant = queryFreezePidRaw("020500")?.let { FreezeFrameParser.parsePidValue(it, "05") }
+            val load = queryFreezePidRaw("020400")?.let { FreezeFrameParser.parsePidValue(it, "04") }
+            val maf = queryFreezePidRaw("021000")?.let { FreezeFrameParser.parsePidValue(it, "10") }
+
+            val snapshot = FreezeFrameSnapshot(
+                frameNumber = 0,
+                triggerDtc = triggerDtc,
+                rpm = rpm,
+                speedKmh = speed,
+                shortTermFuelTrimPercent = stft,
+                coolantCelsius = coolant,
+                engineLoadPercent = load,
+                mafGramsPerSec = maf
+            )
+            if (snapshot.triggerDtc != null || snapshot.hasAnyTelemetry) snapshot else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("Freeze frame request failed: ${e.message}")
+            null
+        } finally {
+            pollingPaused.set(wasPaused)
         }
-        _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.SCANNING
+    }
+
+    private suspend fun queryFreezePidRaw(command: String): String? {
+        val resp = transport.execute(command, BluetoothConstants.DEFAULT_COMMAND_TIMEOUT_MS)
+        return if (resp is ElmResponse.Lines) resp.lines.joinToString("\r") else null
+    }
+
+    override suspend fun querySinglePid(pidCommand: String): Float? {
+        if (transport.state.value != TransportState.Ready) return null
+        val wasPaused = pollingPaused.getAndSet(true)
+        return try {
+            val resp = transport.execute(pidCommand, BluetoothConstants.DEFAULT_COMMAND_TIMEOUT_MS)
+            if (resp is ElmResponse.Lines) {
+                resp.lines.firstNotNullOfOrNull { line ->
+                    obdParser.parse(line.trim())?.second
+                }
+            } else {
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } finally {
+            pollingPaused.set(wasPaused)
+        }
+    }
+
+    override suspend fun applyPreferredProtocol(protocolCode: String): Boolean {
+        if (transport.state.value != TransportState.Ready) return false
+        val wasPaused = pollingPaused.getAndSet(true)
+        return try {
+            val cmd = when (protocolCode.uppercase()) {
+                "AUTO" -> "ATSP0"
+                "HS_CAN_11_500" -> "ATSP6"
+                "HS_CAN_29_500" -> "ATSP7"
+                "HS_CAN_11_250" -> "ATSP8"
+                "HS_CAN_29_250" -> "ATSP9"
+                else -> "ATSP0"
+            }
+            val resp = transport.execute(cmd, BluetoothConstants.DEFAULT_COMMAND_TIMEOUT_MS)
+            probeLinkMetadata()
+            resp is ElmResponse.Lines
+        } finally {
+            pollingPaused.set(wasPaused)
+        }
+    }
+
+    private suspend fun queryDtcMode(command: String, type: DtcType): List<DiagnosticTroubleCode> {
+        val response = transport.execute(command, BluetoothConstants.DTC_REQUEST_TIMEOUT_MS)
+        return when (response) {
+            is ElmResponse.Lines -> DtcParser.parse(response.lines.joinToString("\r"), type)
+            else -> emptyList()
+        }
+    }
+
+    override suspend fun clearFaultCodes(): Boolean {
+        if (transport.state.value != TransportState.Ready) return false
+
+        val wasPaused = pollingPaused.getAndSet(true)
+        return try {
+            when (transport.execute(BluetoothConstants.CMD_CLEAR_DTCS, BluetoothConstants.DTC_REQUEST_TIMEOUT_MS)) {
+                is ElmResponse.Lines, ElmResponse.NoData -> true
+                else -> false
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("Clear DTC failed: ${e.message}")
+            false
+        } finally {
+            pollingPaused.set(wasPaused)
+        }
+    }
+
+    override suspend fun getSupportedSensors(): List<ObdSensor> {
+        if (transport.state.value != TransportState.Ready) {
+            _sensorScanStatus.value = SensorScanStatus.IDLE
+            return emptyList()
+        }
+        _sensorScanStatus.value = SensorScanStatus.SCANNING
         log("Scanning ECU for supported sensors...")
 
-        val rxCharacteristic = characteristicOf(
-            ObdParser.OBD_SERVICE_UUID.toString(),
-            ObdParser.OBD_RX_CHARACTERISTIC_UUID.toString(),
-        )
-        val txCharacteristic = characteristicOf(
-            ObdParser.OBD_SERVICE_UUID.toString(),
-            ObdParser.OBD_TX_CHARACTERISTIC_UUID.toString(),
-        )
-
-        suspend fun getResponseFor(command: String): String {
-            var result = ""
-            val job = launch {
-                p.observe(rxCharacteristic).takeWhile { bytes ->
-                    val chunk = String(bytes)
-                    result += chunk
-                    !chunk.contains(">")
-                }.collect()
-            }
-            safeWrite(txCharacteristic, command)
-            withTimeout(BluetoothConstants.PID_DISCOVERY_TIMEOUT_MS) { job.join() }
-            return result
-        }
-
+        val wasPaused = pollingPaused.getAndSet(true)
         val discoveredPids = mutableSetOf<String>()
         val discoveryBlocks = listOf(
             Triple(BluetoothConstants.CMD_PID_DISCOVERY_01_20, BluetoothConstants.RESP_PID_DISCOVERY_01_20, 0x01),
             Triple(BluetoothConstants.CMD_PID_DISCOVERY_21_40, BluetoothConstants.RESP_PID_DISCOVERY_21_40, 0x21),
             Triple(BluetoothConstants.CMD_PID_DISCOVERY_41_60, BluetoothConstants.RESP_PID_DISCOVERY_41_60, 0x41),
-            Triple(BluetoothConstants.CMD_PID_DISCOVERY_61_80, BluetoothConstants.RESP_PID_DISCOVERY_61_80, 0x61)
+            Triple(BluetoothConstants.CMD_PID_DISCOVERY_61_80, BluetoothConstants.RESP_PID_DISCOVERY_61_80, 0x61),
+            Triple(BluetoothConstants.CMD_PID_DISCOVERY_81_A0, BluetoothConstants.RESP_PID_DISCOVERY_81_A0, 0x81),
+            Triple(BluetoothConstants.CMD_PID_DISCOVERY_A1_C0, BluetoothConstants.RESP_PID_DISCOVERY_A1_C0, 0xA1)
         )
 
-        try {
+        return try {
             for ((cmd, respPrefix, startPid) in discoveryBlocks) {
-                val rawResponse = getResponseFor(cmd)
+                val res = transport.execute(cmd, BluetoothConstants.PID_DISCOVERY_TIMEOUT_MS)
+                val rawResponse = if (res is ElmResponse.Lines) res.lines.joinToString("") else ""
                 val cleanResponse = rawResponse.replace(" ", "")
                     .replace("\r", "")
                     .replace(">", "")
@@ -352,13 +432,10 @@ class BleDataSourceImpl @Inject constructor(
                     val blockPids = PidBitmapParser.parse(bitmapHex, startPid)
                     discoveredPids.addAll(blockPids)
                     log("Discovered ${blockPids.size} PIDs in range $cmd (bitmap: $bitmapHex)")
-
-                    // If bit 32 is not set, the ECU doesn't support the subsequent ranges
                     if (!PidBitmapParser.hasNextRange(bitmapHex)) {
                         break
                     }
                 } else {
-                    // No valid response or ECU doesn't support this range
                     break
                 }
             }
@@ -366,13 +443,16 @@ class BleDataSourceImpl @Inject constructor(
             val allKnown = sensorRepo.getSensors().first()
             val supported = allKnown.filter { discoveredPids.contains(it.pid) }
             log("ECU discovery complete: ${supported.size} supported sensors match known catalog.")
-            _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.COMPLETED
+            _sensorScanStatus.value = SensorScanStatus.COMPLETED
             supported
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            log("Discovery failed or timed out: ${e.message}")
-            _sensorScanStatus.value = com.pavloglez.xcan.core.model.SensorScanStatus.FAILED
-            // Graceful fallback: if scan fails, return default predefined sensors
+            log("Discovery failed: ${e.message}")
+            _sensorScanStatus.value = SensorScanStatus.FAILED
             sensorRepo.getSensors().first()
+        } finally {
+            pollingPaused.set(wasPaused)
         }
     }
 }

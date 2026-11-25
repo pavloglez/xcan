@@ -33,4 +33,7 @@ interface CarProfileDao {
 
     @Query("DELETE FROM car_profiles WHERE id = :id")
     fun deleteProfile(id: String)
+
+    @Query("UPDATE car_profiles SET odometerKm = :odometerKm WHERE id = :id")
+    fun updateOdometer(id: String, odometerKm: Int)
 }

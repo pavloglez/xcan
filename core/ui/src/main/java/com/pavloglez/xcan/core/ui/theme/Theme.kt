@@ -1,29 +1,45 @@
 package com.pavloglez.xcan.core.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val XCanColorScheme = darkColorScheme(
-    primary = ElectricBlue,
-    secondary = NeonAccent,
-    background = DeepCharcoal,
-    surface = CharcoalSurface,
-    onPrimary = DeepCharcoal,
-    onSecondary = DeepCharcoal,
-    onBackground = LightGrayText,
-    onSurface = WhiteText,
-    error = ErrorRed
+private val TelemetryColorScheme = darkColorScheme(
+    primary = Vermilion,
+    onPrimary = ChassisLowest,
+    primaryContainer = VermilionContainer,
+    onPrimaryContainer = ChassisLowest,
+    secondary = ChalkSecondary,
+    onSecondary = ChassisLowest,
+    secondaryContainer = ChassisHighest,
+    onSecondaryContainer = Chalk,
+    tertiary = Amber,
+    onTertiary = ChassisLowest,
+    background = ChassisSurface,
+    onBackground = Chalk,
+    surface = ChassisSurface,
+    onSurface = Chalk,
+    surfaceVariant = ChassisLow,
+    onSurfaceVariant = ChalkSecondary,
+    surfaceContainerLowest = ChassisLowest,
+    surfaceContainerLow = ChassisLow,
+    surfaceContainer = ChassisContainer,
+    surfaceContainerHigh = ChassisHigh,
+    surfaceContainerHighest = ChassisHighest,
+    outline = GridGray,
+    outlineVariant = GridGrayBright,
+    error = LedRed,
+    errorContainer = ErrorContainerDark,
+    onError = Chalk
 )
 
 @Composable
 fun XCanTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = XCanColorScheme, // We enforce the dark automotive theme universally
+        colorScheme = TelemetryColorScheme,
         typography = Typography,
         content = content
     )

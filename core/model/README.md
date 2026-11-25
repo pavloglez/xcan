@@ -1,31 +1,9 @@
 # Model Core Module (`:core:model`)
 
-The `:core:model` module represents the shared domain language of the XCan application. It contains pure Kotlin models, enumerations, mathematical constants, and domain contracts with zero framework dependencies.
+Pure Kotlin domain models, formulas, and contracts for XCan with zero Android framework dependencies (enforced by `KonsistArchitectureTest`).
 
-## Architecture Role
-
-### Domain Models
-- **`CarProfile`**: Vehicle specifications (`id`, `name`, `make`, `model`, `year`, `vin`, `isActive`).
-- **`TelemetryFrame`**: Real-time snapshot of engine telemetry (`timestamp`, `speedKmh`, `engineRpm`, `coolantTempC`, `engineLoadPercent`, `intakePressureKpa`, `throttlePercent`, `fuelLevelPercent`).
-- **`DiagnosticTroubleCode`**: OBD-II fault code details (`code`, `description`, `system`, `isPermanent`).
-- **`MaintenanceLog`**: Service records (`id`, `carId`, `serviceType`, `date`, `mileage`, `cost`, `notes`, `associatedDtc`).
-- **`LogSession`**: Telemetry recording session metadata (`id`, `carId`, `carLabel`, `startTime`, `endTime`, `entryCount`).
-- **`LogEntry`**: Individual time-series metric entry recorded during a drive (`id`, `sessionId`, `timestamp`, `sensorId`, `value`, `unit`).
-- **`ObdSensor`**: Configuration model for dynamic ECU sensors (`id`, `pid`, `displayName`, `unit`, `expectedBytes`, `formula`).
-- **`SensorScanStatus`**: Sealed interface representing ECU discovery states (`Idle`, `Scanning`, `Completed`, `Error`).
-
-### SAE J1979 Standard Specifications (`StandardPid`)
-- Defines an enumeration of SAE J1979 Service 01 PIDs including:
-  - `ENGINE_LOAD` (0104), `COOLANT_TEMP` (0105), `INTAKE_PRESSURE` (010B), `ENGINE_RPM` (010C)
-  - `VEHICLE_SPEED` (010D), `TIMING_ADVANCE` (010E), `INTAKE_TEMP` (010F), `MAF_AIR_FLOW` (0110)
-  - `THROTTLE_POSITION` (0111), `RUN_TIME` (011F), `FUEL_LEVEL` (012F), `CONTROL_MODULE_VOLTAGE` (0142), etc.
-- Each entry encapsulates its expected response byte count and an inline pure Kotlin lambda `(ByteArray) -> Float` for instantaneous byte decoding.
-
-### Domain Interfaces & Constants
-- **`DispatcherProvider`**: Interface abstracting Kotlin Coroutine dispatchers (`main`, `io`, `default`, `unconfined`) to allow seamless swapping with test dispatchers.
-- **`SensorRepository`**: Interface defining sensor discovery queries.
-- **`ObdConstants`**: Centralized mathematical conversion factors, PID masks, and timeouts.
-
-## Dependencies
-- Pure Kotlin standard library (zero Android dependencies)
-
+## Key Models & Domain Engines
+- **Telemetry & Link**: `TelemetryFrame`, `LinkMetrics` (supply voltage, RTT latency, polling Hz, active protocol), `ObdSensor`, `StandardPid` (`0104`, `0105`, `0106`, `0107`, `010B`, `010C`, `010D`, `010E`, `010F`, `0110`, `0111`, `011F`, `012F`, `0133`, `0142`, `0144`, `0146`, `015C`, `01A4`, `01A6`).
+- **Diagnostics**: `DiagnosticTroubleCode` (with subsystem classification), `ImReadinessStatus` (Mode `0101`), `FreezeFrameSnapshot` (Mode `02`), and `DtcScanProgress` / `EcuScanUnit`.
+- **Track & Gear**: `GeoFix`, `MotionReading`, `TrackSessionTracker` (lap splits, best-lap delta, GPS Start/Finish gate crossing), `GearEstimator` (`PID 01A4` + speed/RPM fallback), `LocationTelemetrySource`, `MotionSensorSource`.
+- **CAN Bus**: `CanFrame`, `EcuNode`, `MonitorStats` (including `busLoadPercent` & `peakBusLoadPercent`), `CanIdSummary`, `TxRequest` / `TxResult`.

@@ -19,3 +19,6 @@ object ConfigRoute
 
 @Serializable
 data class LogSessionDetailRoute(val sessionId: String)
+
+@Serializable
+object CanBusRoute

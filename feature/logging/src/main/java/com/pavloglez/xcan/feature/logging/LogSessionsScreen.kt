@@ -1,41 +1,23 @@
 package com.pavloglez.xcan.feature.logging
 
-import com.pavloglez.xcan.feature.logging.presentation.LogSessionsIntent
-import com.pavloglez.xcan.feature.logging.presentation.LogSessionsState
-import com.pavloglez.xcan.feature.logging.presentation.LogSessionsViewModel
-
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,24 +25,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavloglez.xcan.core.model.LogSession
-import com.pavloglez.xcan.core.ui.components.GlassTopAppBar
-import com.pavloglez.xcan.core.ui.components.bounceClick
+import com.pavloglez.xcan.core.ui.R
+import com.pavloglez.xcan.core.ui.components.ChassisPanel
+import com.pavloglez.xcan.core.ui.components.ModuleHeader
+import com.pavloglez.xcan.core.ui.components.StatusPill
+import com.pavloglez.xcan.core.ui.components.TactileKey
+import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
 import com.pavloglez.xcan.core.ui.components.staggerEnter
-import com.pavloglez.xcan.core.ui.LocalHazeState
-import dev.chrisbanes.haze.hazeSource
+import com.pavloglez.xcan.core.ui.theme.Chalk
+import com.pavloglez.xcan.core.ui.theme.ChassisLowest
+import com.pavloglez.xcan.core.ui.theme.ChassisSurface
+import com.pavloglez.xcan.core.ui.theme.RacingGreen
+import com.pavloglez.xcan.core.ui.theme.SubGridText
+import com.pavloglez.xcan.core.ui.theme.TelemetryType
+import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanTokens
+import com.pavloglez.xcan.feature.logging.presentation.LogSessionsIntent
+import com.pavloglez.xcan.feature.logging.presentation.LogSessionsState
+import com.pavloglez.xcan.feature.logging.presentation.LogSessionsViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
-import androidx.compose.ui.res.stringResource
-import com.pavloglez.xcan.core.ui.R
-
 
 @Composable
 fun LogSessionsRoute(
@@ -68,202 +58,172 @@ fun LogSessionsRoute(
     viewModel: LogSessionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showDeleteAllDialog by remember { mutableStateOf(false) }
-
-    if (showDeleteAllDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAllDialog = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(stringResource(R.string.dialog_title_delete_all_sessions), color = MaterialTheme.colorScheme.onSurface) },
-            text = { Text(stringResource(R.string.dialog_message_delete_all_sessions), color = MaterialTheme.colorScheme.onBackground) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.onIntent(LogSessionsIntent.ConfirmDeleteAll)
-                        showDeleteAllDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text(stringResource(R.string.btn_delete_all)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteAllDialog = false }) { Text(stringResource(R.string.action_cancel)) }
-            }
-        )
-    }
-
     LogSessionsScreen(
-        sessions = state.sessions,
-        isLoading = state.isLoading,
+        state = state,
         onSessionClick = onSessionClick,
         onDeleteSession = { viewModel.onIntent(LogSessionsIntent.DeleteSession(it)) },
-        onDeleteAll = { showDeleteAllDialog = true }
+        onConfirmDeleteAll = { viewModel.onIntent(LogSessionsIntent.ConfirmDeleteAll) }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogSessionsScreen(
-    sessions: List<LogSession>,
-    isLoading: Boolean,
+    state: LogSessionsState,
     onSessionClick: (String) -> Unit,
     onDeleteSession: (LogSession) -> Unit,
-    onDeleteAll: () -> Unit,
+    onConfirmDeleteAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            GlassTopAppBar(
-                title = stringResource(R.string.title_logged_sessions_count_format, sessions.size),
-                actions = {
-                    if (sessions.isNotEmpty()) {
-                        IconButton(onClick = onDeleteAll) {
-                            Icon(
-                                imageVector = Icons.Filled.DeleteForever,
-                                contentDescription = stringResource(R.string.btn_delete_all),
-                                tint = MaterialTheme.colorScheme.error
+    var confirmClearAll by remember { mutableStateOf(false) }
+    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy // HH:mm", Locale.US) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ChassisSurface)
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = XCanTokens.ScreenMargin,
+                vertical = XCanTokens.SpaceMd
+            ),
+            verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
+        ) {
+            item(key = "logs_header") {
+                ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModuleHeader(
+                            indexTag = "[ARCHIVE]",
+                            jpLabel = "記録",
+                            title = "TELEMETRY LOG REGISTRY",
+                            trailingText = "${state.sessions.size} SESSIONS"
+                        )
+                        if (state.sessions.isNotEmpty()) {
+                            TactileKey(
+                                label = "PURGE ALL SESSIONS",
+                                icon = Icons.Filled.DeleteForever,
+                                variant = TactileKeyVariant.VERMILION,
+                                compact = true,
+                                onClick = { confirmClearAll = true },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
                 }
-            )
-        }
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (sessions.isEmpty() && !isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Filled.DirectionsCar,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.empty_sessions_title), color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
-                    Text(stringResource(R.string.empty_sessions_subtitle), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f), fontSize = 13.sp)
-                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).hazeSource(LocalHazeState.current),
-                contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = innerPadding.calculateBottomPadding() + 80.dp // To account for floating nav bar
-                )
-            ) {
-                itemsIndexed(sessions, key = { _, session -> session.id }) { index, session ->
-                    val dismissState = rememberSwipeToDismissBoxState(
-                        confirmValueChange = { value ->
-                            if (value == SwipeToDismissBoxValue.EndToStart) {
-                                onDeleteSession(session)
-                                true
-                            } else false
-                        }
-                    )
 
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = false,
-                        modifier = Modifier.staggerEnter(index = index, baseDelay = 30),
-                        backgroundContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.error)
-                                    .padding(end = 24.dp),
-                                contentAlignment = Alignment.CenterEnd
-                            ) {
-                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.cd_delete_session), tint = MaterialTheme.colorScheme.onSurface)
+            if (confirmClearAll) {
+                item(key = "confirm_purge") {
+                    ChassisPanel(
+                        inverted = true,
+                        accentBorderColor = Vermilion,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ModuleHeader(
+                                indexTag = "[!]",
+                                title = stringResource(R.string.dialog_title_delete_all_sessions),
+                                inverted = true
+                            )
+                            Text(
+                                text = stringResource(R.string.dialog_message_delete_all_sessions),
+                                style = TelemetryType.BodySm,
+                                color = ChassisLowest
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TactileKey(
+                                    label = "CANCEL",
+                                    onClick = { confirmClearAll = false },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TactileKey(
+                                    label = "CONFIRM PURGE",
+                                    variant = TactileKeyVariant.VERMILION,
+                                    onClick = {
+                                        confirmClearAll = false
+                                        onConfirmDeleteAll()
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
-                    ) {
-                        SessionCard(
-                            session = session,
-                            onClick = { onSessionClick(session.id) }
-                        )
                     }
                 }
             }
-        }
-    }
-}
-}
 
-@Composable
-private fun SessionCard(
-    session: LogSession,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy · HH:mm", Locale.getDefault()) }
-    val durationStr = session.durationMs?.let { ms ->
-        val mins = TimeUnit.MILLISECONDS.toMinutes(ms)
-        val secs = TimeUnit.MILLISECONDS.toSeconds(ms) % 60
-        if (mins > 0) "${mins}m ${secs}s" else "${secs}s"
-    } ?: stringResource(R.string.status_session_active)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .bounceClick(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.DirectionsCar,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
+            if (!state.isLoading && state.sessions.isEmpty()) {
+                item(key = "empty_logs") {
+                    ChassisPanel(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ModuleHeader(indexTag = "[00]", title = "NO SESSIONS RECORDED")
+                            Text(
+                                text = "Use [REC LOG] on Live Dash to capture high-frequency OBD-II telemetry.",
+                                style = TelemetryType.BodyMd,
+                                color = SubGridText
+                            )
+                        }
+                    }
                 }
-                Column(modifier = Modifier.padding(start = 14.dp)) {
-                    Text(
-                        text = session.carLabel,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = dateFormat.format(Date(session.startTimeMs)),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 12.sp
-                    )
+            } else {
+                itemsIndexed(state.sessions, key = { _, s -> s.id }) { idx, session ->
+                    val durationSec = session.endTimeMs?.let { ((it - session.startTimeMs).coerceAtLeast(0L)) / 1000f }
+                    ChassisPanel(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .staggerEnter(idx)
+                            .clickable { onSessionClick(session.id) }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "#%03d", state.sessions.size - idx),
+                                        style = TelemetryType.LabelMd,
+                                        color = Vermilion
+                                    )
+                                    Text(
+                                        text = session.carLabel.uppercase(),
+                                        style = TelemetryType.HeadlineMd,
+                                        color = Chalk
+                                    )
+                                }
+                                Text(
+                                    text = dateFormat.format(Date(session.startTimeMs)).uppercase(),
+                                    style = TelemetryType.LabelSm,
+                                    color = SubGridText
+                                )
+                                StatusPill(
+                                    label = if (durationSec != null) {
+                                        String.format(Locale.US, "%.1f SEC CAPTURED", durationSec)
+                                    } else {
+                                        "ACTIVE RECORDING"
+                                    },
+                                    dotColor = if (durationSec == null) Vermilion else RacingGreen
+                                )
+                            }
+                            TactileKey(
+                                label = "DEL",
+                                icon = Icons.Filled.Delete,
+                                compact = true,
+                                onClick = { onDeleteSession(session) }
+                            )
+                        }
+                    }
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = durationStr,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
-                )
-                if (session.isActive) {
-                    Text(stringResource(R.string.status_recording), color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
-                }
-            }
+
+            item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-    )
 }

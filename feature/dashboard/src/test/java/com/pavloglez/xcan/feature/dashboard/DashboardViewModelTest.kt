@@ -54,6 +54,7 @@ class DashboardViewModelTest {
         every { bleDataSource.telemetry } returns telemetryFlow
         every { bleDataSource.connectionState } returns connectionStateFlow
         every { bleDataSource.sensorScanStatus } returns sensorScanStatusFlow
+        every { bleDataSource.linkMetrics } returns MutableStateFlow(com.pavloglez.xcan.core.model.LinkMetrics())
         every { userPreferencesRepository.useMetric } returns flowOf(false)
         every { userPreferencesRepository.getSelectedSensors(any()) } returns flowOf(emptySet())
         every { userPreferencesRepository.getSupportedPids(any()) } returns flowOf(null)

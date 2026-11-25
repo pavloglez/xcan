@@ -23,6 +23,7 @@ import java.util.UUID
 class MaintenanceRepositoryTest {
 
     private lateinit var maintenanceDao: MaintenanceDao
+    private lateinit var serviceScheduleDao: com.pavloglez.xcan.core.database.dao.ServiceScheduleDao
     private lateinit var apiService: XCanApiService
     private lateinit var carRepository: CarRepository
     private lateinit var dispatcherProvider: DispatcherProvider
@@ -33,6 +34,7 @@ class MaintenanceRepositoryTest {
     @Before
     fun setup() {
         maintenanceDao = mockk(relaxed = true)
+        serviceScheduleDao = mockk(relaxed = true)
         apiService = mockk(relaxed = true)
         carRepository = mockk(relaxed = true)
         
@@ -45,7 +47,7 @@ class MaintenanceRepositoryTest {
         val activeCar = CarProfile("car1", "My Car", "Make", "Model", 2020, true)
         every { carRepository.getActiveCar() } returns flowOf(activeCar)
         
-        maintenanceRepository = MaintenanceRepository(dispatcherProvider, maintenanceDao, apiService, carRepository)
+        maintenanceRepository = MaintenanceRepository(dispatcherProvider, maintenanceDao, serviceScheduleDao, apiService, carRepository)
     }
 
     @Test

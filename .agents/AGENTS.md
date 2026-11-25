@@ -23,14 +23,14 @@
   * Network/API: Retrofit (v2.11.0) & OkHttp (v4.12.0)
   * Background Telemetry & Sync: Foreground `LoggingService` & WorkManager (v2.9.0)
   * Navigation: Navigation Compose (v2.8.0) with Kotlinx Serialization (Type-Safe Routes)
-  * Telemetry Charting: Vico (v2.1.2)
-  * Visual Effects: Haze (v1.7.2) for dynamic glassmorphism
+  * Telemetry Charting: Custom Canvas `OscilloscopeTrace` & Vico (v2.1.2)
+  * Hardware Positioning & Inertial Telemetry: Android `LocationManager` (GPS speed & lap gates) & `SensorManager` (linear G-force)
 
 ## Design Aesthetics
-* **Theme:** Technical, high-performance aesthetic.
-* **Colors:** Deep charcoal gray backgrounds with electric blue/neon accents and light gray text.
-* **Custom Elements:** Real-time vehicle telemetry visualized through custom-drawn Canvas circular gauges and digital readouts.
-* **Design System Specification:** See [`DESIGN.md`](../DESIGN.md) for Google Stitch-compliant design tokens, typography, and component guidelines.
+* **Theme:** `Telemetry Spec-01` (`Retro Futuristic OBD2 Scanner`, Stitch `projects/14137609550034891572`) — tactile Teenage Engineering / Dieter Rams hardware instrument aesthetic (Zero-Glass).
+* **Colors:** Anodized matte graphite chassis (`#121314`, `#1B1C1D`), silkscreened Chalk plates (`#E8E8E6`), fluorescent safety Vermilion (`#FF4400`), and LED Amber (`#FFB800`).
+* **Typography & Elements:** Offline bundled `Space Mono` (`tnum` tabular figures), discrete LED `SegmentedMeter`s, `GhostReadout`s, `TactileKey` mechanical pushbuttons, wireframe circular dials, and dot-matrix `OscilloscopeTrace` waveforms.
+* **Design System Specification:** See [`DESIGN.md`](../DESIGN.md) for Stitch-compliant design tokens, typography, and hardware component guidelines.
 
 ## Current Status (As of September 2026)
 * **Completed:**

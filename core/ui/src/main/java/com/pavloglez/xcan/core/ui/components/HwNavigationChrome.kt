@@ -1,0 +1,321 @@
+package com.pavloglez.xcan.core.ui.components
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.pavloglez.xcan.core.ui.theme.Amber
+import com.pavloglez.xcan.core.ui.theme.Chalk
+import com.pavloglez.xcan.core.ui.theme.ChalkSecondary
+import com.pavloglez.xcan.core.ui.theme.ChassisHigh
+import com.pavloglez.xcan.core.ui.theme.ChassisLow
+import com.pavloglez.xcan.core.ui.theme.ChassisLowest
+import com.pavloglez.xcan.core.ui.theme.ChassisSurface
+import com.pavloglez.xcan.core.ui.theme.GridGray
+import com.pavloglez.xcan.core.ui.theme.PrimaryPeach
+import com.pavloglez.xcan.core.ui.theme.RacingGreen
+import com.pavloglez.xcan.core.ui.theme.SubGridText
+import com.pavloglez.xcan.core.ui.theme.TelemetryType
+import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanTokens
+import java.util.Locale
+
+data class HwNavTab(
+    val indexCode: String,
+    val label: String,
+    val icon: ImageVector,
+    val testTag: String
+)
+
+/**
+ * Two-tier Stitch Telemetry Spec-01 hardware header.
+ */
+@Composable
+fun HwTopBar(
+    screenTitle: String,
+    activeCarLabel: String,
+    isConnected: Boolean,
+    isRecording: Boolean,
+    modifier: Modifier = Modifier,
+    protocolShort: String? = null,
+    supplyVoltage: Float? = null,
+    onCarSwitchClick: (() -> Unit)? = null,
+    onBackClick: (() -> Unit)? = null
+) {
+    val reducedMotion = rememberReducedMotion()
+    val beaconAlpha = if (isRecording && !reducedMotion) {
+        val infinite = rememberInfiniteTransition(label = "recBeacon")
+        val a by infinite.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(XCanTokens.BeaconPulseDuration),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "recBeaconAlpha"
+        )
+        a
+    } else {
+        1f
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ChassisLowest)
+    ) {
+        // Tier 1: Hardware telemetry status ribbon
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = XCanTokens.ScreenMargin, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .graphicsLayer { alpha = beaconAlpha }
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                isRecording -> Vermilion
+                                isConnected -> RacingGreen
+                                else -> SubGridText
+                            }
+                        )
+                )
+                Text(
+                    text = if (isRecording) "[REC] EP-02 // XCAN-01" else "[STBY] EP-02 // XCAN-01",
+                    style = TelemetryType.LabelSm,
+                    color = if (isRecording) Vermilion else ChalkSecondary
+                )
+                Text(
+                    text = "[+] ${(protocolShort ?: if (isConnected) "500K CAN" else "OFFLINE").uppercase()}",
+                    style = TelemetryType.LabelSm,
+                    color = SubGridText
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val voltageLabel = if (supplyVoltage != null) {
+                    val status = if (supplyVoltage >= 11.8f) "OK" else "LOW"
+                    String.format(Locale.US, "%.1fV [%s]", supplyVoltage, status)
+                } else {
+                    "--.-V [STBY]"
+                }
+                val voltageColor = when {
+                    supplyVoltage == null -> SubGridText
+                    supplyVoltage < 11.8f -> Amber
+                    else -> RacingGreen
+                }
+                Text(
+                    text = voltageLabel,
+                    style = TelemetryType.LabelSm,
+                    color = voltageColor
+                )
+                if (onCarSwitchClick != null) {
+                    Box(
+                        modifier = Modifier
+                            .testTag("hw_topbar_car_switcher")
+                            .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+                            .background(ChassisHigh)
+                            .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
+                            .clickable(role = Role.Button, onClick = onCarSwitchClick)
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DirectionsCar,
+                            contentDescription = "Switch Vehicle",
+                            tint = Chalk,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = GridGray, thickness = XCanTokens.BorderHairline)
+
+        // Tier 2: Screen title + active vehicle chassis label
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ChassisSurface)
+                .padding(horizontal = XCanTokens.ScreenMargin, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                if (onBackClick != null) {
+                    Box(
+                        modifier = Modifier
+                            .testTag("hw_topbar_back")
+                            .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+                            .background(ChassisHigh)
+                            .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
+                            .clickable(role = Role.Button, onClick = onBackClick)
+                            .padding(5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Chalk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = screenTitle.uppercase(),
+                    style = TelemetryType.HeadlineMd,
+                    color = Chalk,
+                    maxLines = 1
+                )
+                Text(
+                    text = "// ${activeCarLabel.uppercase()}",
+                    style = TelemetryType.LabelMd,
+                    color = SubGridText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (isConnected) "[ 0x7DF ]" else "[ NO LINK ]",
+                style = TelemetryType.LabelSm,
+                color = if (isConnected) PrimaryPeach else SubGridText
+            )
+        }
+
+        HorizontalDivider(color = GridGray, thickness = XCanTokens.BorderHairline)
+    }
+}
+
+/**
+ * 4-slot boxed Stitch hardware navigation bar (`[01] DASH · [02] LOGS · [03] DTC · [04] CONF`).
+ */
+@Composable
+fun HwBottomNav(
+    tabs: List<HwNavTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(ChassisLowest)
+    ) {
+        HorizontalDivider(color = GridGray, thickness = XCanTokens.BorderHairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(XCanTokens.NavBarHeight)
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag(tab.testTag)
+                        .background(if (isSelected) ChassisHigh else ChassisLow)
+                        .clickable(role = Role.Tab) { onSelect(index) }
+                ) {
+                    // Top vermilion indicator bar on active slot
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .align(Alignment.TopCenter)
+                                .background(Vermilion)
+                        )
+                    }
+                    // Vertical cell divider
+                    if (index < tabs.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .width(XCanTokens.BorderHairline)
+                                .fillMaxHeight()
+                                .align(Alignment.CenterEnd)
+                                .background(GridGray)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = tab.indexCode,
+                            style = TelemetryType.LabelSm,
+                            color = if (isSelected) Vermilion else SubGridText
+                        )
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (isSelected) PrimaryPeach else ChalkSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = tab.label.uppercase(),
+                            style = TelemetryType.LabelMd,
+                            color = if (isSelected) PrimaryPeach else SubGridText,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

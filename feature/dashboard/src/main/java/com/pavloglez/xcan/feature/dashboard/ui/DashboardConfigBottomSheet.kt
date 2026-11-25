@@ -3,22 +3,21 @@ package com.pavloglez.xcan.feature.dashboard.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -27,14 +26,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.pavloglez.xcan.core.ui.components.bounceClick
 import com.pavloglez.xcan.core.model.ObdSensor
 import com.pavloglez.xcan.core.model.SensorScanStatus
-import androidx.compose.ui.res.stringResource
 import com.pavloglez.xcan.core.ui.R
+import com.pavloglez.xcan.core.ui.components.bounceClick
+import com.pavloglez.xcan.core.ui.theme.Chalk
+import com.pavloglez.xcan.core.ui.theme.ChassisHigh
+import com.pavloglez.xcan.core.ui.theme.ChassisLow
+import com.pavloglez.xcan.core.ui.theme.ChassisLowest
+import com.pavloglez.xcan.core.ui.theme.GridGray
+import com.pavloglez.xcan.core.ui.theme.SubGridText
+import com.pavloglez.xcan.core.ui.theme.TelemetryType
+import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +59,7 @@ fun DashboardConfigBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = ChassisLow,
         modifier = modifier
     ) {
         DashboardConfigSheetContent(
@@ -84,17 +91,15 @@ fun DashboardConfigSheetContent(
         ) {
             Text(
                 text = stringResource(R.string.sheet_title_dashboard_widgets),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                color = Chalk,
+                style = TelemetryType.HeadlineMd
             )
             if (isConnected && sensorScanStatus != SensorScanStatus.SCANNING) {
                 TextButton(onClick = onRescan) {
                     Text(
                         text = stringResource(R.string.btn_rescan_sensors),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        color = Vermilion,
+                        style = TelemetryType.LabelLg
                     )
                 }
             }
@@ -114,8 +119,8 @@ fun DashboardConfigSheetContent(
 
         Text(
             text = subtitleText,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontSize = 13.sp
+            color = SubGridText,
+            style = TelemetryType.BodyMd
         )
 
         AnimatedVisibility(
@@ -127,49 +132,54 @@ fun DashboardConfigSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                color = Vermilion,
+                trackColor = GridGray
             )
         }
 
-        Spacer(Modifier.height(16.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Spacer(Modifier.height(12.dp))
 
-        LazyColumn {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(allSensors) { sensor ->
                 val isChecked = sensor.pid in selectedPids
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(XCanTokens.CornerSmall))
+                        .background(if (isChecked) ChassisHigh else ChassisLowest)
+                        .border(
+                            XCanTokens.BorderHairline,
+                            if (isChecked) Vermilion else GridGray,
+                            RoundedCornerShape(XCanTokens.CornerSmall)
+                        )
                         .bounceClick(onClick = { onToggleSensor(sensor.pid, !isChecked) })
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
                         checked = isChecked,
                         onCheckedChange = { onToggleSensor(sensor.pid, it) },
                         colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
-                            uncheckedColor = MaterialTheme.colorScheme.onBackground
+                            checkedColor = Vermilion,
+                            uncheckedColor = SubGridText,
+                            checkmarkColor = ChassisLowest
                         )
                     )
-                    Column(Modifier.padding(start = 8.dp)) {
+                    Column(Modifier.padding(start = 6.dp)) {
                         Text(
-                            text = sensor.pid,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp
+                            text = "${sensor.displayName.uppercase()} [${sensor.pid}]",
+                            color = Chalk,
+                            style = TelemetryType.LabelLg
                         )
                         Text(
-                            text = "${sensor.pid} · ${sensor.unit}",
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 11.sp
+                            text = "PID ${sensor.pid} // UNIT: ${sensor.unit.uppercase()}",
+                            color = SubGridText,
+                            style = TelemetryType.LabelSm
                         )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
     }
 }

@@ -44,11 +44,13 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:bluetooth"))
+    implementation(project(":core:can"))
     implementation(project(":core:ui"))
     implementation(project(":feature:dashboard"))
     implementation(project(":feature:maintenance"))
     implementation(project(":feature:config"))
     implementation(project(":feature:diagnostics"))
+    implementation(project(":feature:canbus"))
     implementation(project(":feature:logging"))
     
     implementation(platform(libs.androidx.compose.bom))

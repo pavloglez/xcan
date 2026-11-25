@@ -133,4 +133,29 @@ class DiagnosticsViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `tri-tier fault codes classify into stored pending and permanent correctly`() = runTest(testDispatcher) {
+        val stored = DiagnosticTroubleCode("P0171", "System too lean", com.pavloglez.xcan.core.model.DtcType.STORED)
+        val pending = DiagnosticTroubleCode("P0300", "Random misfire", com.pavloglez.xcan.core.model.DtcType.PENDING)
+        val permanent = DiagnosticTroubleCode("P0420", "Catalyst efficiency", com.pavloglez.xcan.core.model.DtcType.PERMANENT)
+        coEvery { mockBleDataSource.requestFaultCodes() } returns listOf(stored, pending, permanent)
+
+        viewModel.state.test {
+            awaitItem() // IDLE
+            viewModel.onIntent(DiagnosticsIntent.ScanFaultCodes)
+            awaitItem() // SCANNING
+            val successState = awaitItem()
+
+            assertEquals(1, successState.storedCodes.size)
+            assertEquals("P0171", successState.storedCodes.first().code)
+            assertEquals(1, successState.pendingCodes.size)
+            assertEquals("P0300", successState.pendingCodes.first().code)
+            assertEquals(1, successState.permanentCodes.size)
+            assertEquals("P0420", successState.permanentCodes.first().code)
+            org.junit.Assert.assertTrue(successState.isMilOn)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

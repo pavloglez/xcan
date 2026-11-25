@@ -4,76 +4,61 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Centralized design tokens for the XCan design system.
- * All UI dimensions, alphas, and animation values live here.
+ * Centralized design tokens for Telemetry Spec-01 (Retro Futuristic OBD2 Scanner).
  */
 object XCanTokens {
-    // --- Corner radii ---
-    val CornerSmall = 8.dp
-    val CornerMedium = 16.dp
-    val CornerLarge = 24.dp
-    val CornerPill = 32.dp
+    // --- Industrial Corner Radii ---
+    val CornerMicro = 2.dp
+    val CornerSmall = 4.dp
+    val CornerMedium = 6.dp
+    val CornerLarge = 8.dp
+    val CornerPill = 999.dp
 
-    // --- Glassmorphism ---
-    const val GlassBgAlpha = 0.05f
-    const val GlassBorderAlpha = 0.15f
-    val GlassBorderWidth = 1.dp
-    val GlassBlurRadius = 10.dp
+    // --- Chassis Borders & Mechanical Relief ---
+    val BorderHairline = 1.dp
+    val KeyLipHeight = 3.dp
+    val KeyDepressOffset = 2.dp
+    val ChamferCut = 8.dp
 
-    // --- Animation durations (ms) ---
-    const val DurationFast = 200
-    const val DurationStandard = 300
-    const val DurationSlow = 800
-    const val StaggerDelay = 40
-    const val StaggerOffsetY = 20f
-    const val RecordingPulseDuration = 700
-    const val AccentColorAnimDuration = 300
+    // --- 4dp/8dp Micro-Grid Spacing ---
+    val SpaceXs = 4.dp
+    val SpaceSm = 8.dp
+    val SpaceMd = 12.dp
+    val SpaceLg = 16.dp
+    val SpaceXl = 24.dp
+    val GridGutter = 8.dp
+    val ScreenMargin = 12.dp
 
-    // --- Bounce / press feedback ---
-    const val BouncePressedScale = 0.97f
-    const val BouncePressedAlpha = 0.8f
-
-    // --- Navigation bar ---
-    val NavBarHeight = 68.dp
-    val NavBarPadding = 16.dp
-    val NavBarCornerRadius = 32.dp
-    const val NavBarBgAlpha = 0.5f
-    const val NavItemGlowAlpha = 0.5f
-    const val NavItemGlowRadiusFactor = 2f
+    // --- Navigation Chrome ---
+    val TopBarMetaHeight = 28.dp
+    val TopBarMainHeight = 46.dp
+    val NavBarHeight = 62.dp
     val NavLabelFontSize = 10.sp
 
-    // --- Gauge dial ---
+    // --- Animation durations (ms, < 300ms per Emil Kowalski framework) ---
+    const val DurationKeyPress = 110
+    const val DurationFast = 180
+    const val DurationStandard = 220
+    const val StaggerDelay = 35
+    const val StaggerOffsetPx = 16f
+    const val BeaconPulseDuration = 700
+
+    // --- Press feedback ---
+    const val BouncePressedScale = 0.98f
+    const val BouncePressedAlpha = 0.9f
+    const val NavEnterScale = 0.97f
+
+    // --- Gauge & Meter Geometry ---
     const val DialSweepAngle = 240f
     const val DialStartRotation = 150f
-    const val DialAnimDuration = 300
+    const val GhostSegmentAlpha = 0.14f
 
-    // --- Navigation transitions ---
-    const val NavEnterScale = 0.95f
-
-    // --- Button ---
-    val ButtonHorizontalPadding = 24.dp
-    val ButtonVerticalPadding = 12.dp
-    const val ButtonDisabledAlpha = 0.5f
-
-    // --- Divider ---
-    const val DividerAlpha = 0.1f
+    // --- Buttons & Dividers ---
+    val ButtonHorizontalPadding = 16.dp
+    val ButtonVerticalPadding = 10.dp
+    const val ButtonDisabledAlpha = 0.4f
+    const val DividerAlpha = 1f
     val DividerThickness = 1.dp
-
-    // --- Typography ---
-    val SubtitleFontSize = 12.sp
-
-    // --- Background ---
-    const val GradientEndAlpha = 0.8f
-
-    // --- Track mode ---
-    const val TrackPulseMaxScale = 1.3f
-    const val TrackPulseInitialAlpha = 0.5f
-    const val ConnectingMinAlpha = 0.3f
-    const val RecordingPulseMinAlpha = 0.2f
-
-    // --- Stagger animation (LogSessions) ---
-    const val ListStaggerDelay = 30
-
-    // --- Timeline ---
-    val TimelineConnectorHeight = 150.dp
+    val SubtitleFontSize = 11.sp
+    const val GradientEndAlpha = 0.95f
 }

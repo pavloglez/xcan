@@ -5,14 +5,19 @@ import com.pavloglez.xcan.core.database.dao.LogSessionDao
 import com.pavloglez.xcan.core.database.entity.LogEntryEntity
 import com.pavloglez.xcan.core.database.entity.LogSessionEntity
 import com.pavloglez.xcan.core.database.entity.toDomainModel
+import com.pavloglez.xcan.core.model.DispatcherProvider
 import com.pavloglez.xcan.core.model.LogEntry
 import com.pavloglez.xcan.core.model.LogSession
-
+import com.pavloglez.xcan.core.model.ObdSensor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.BufferedWriter
+import java.io.OutputStream
+import java.io.OutputStreamWriter
+import java.util.Locale
 import java.util.UUID
-import com.pavloglez.xcan.core.model.DispatcherProvider
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -102,6 +107,49 @@ class LoggingRepository @Inject constructor(
         }
     }
 
+    suspend fun exportSessionCsv(
+        sessionId: String,
+        sensorsByPid: Map<String, ObdSensor>,
+        output: OutputStream
+    ): Long = withContext(dispatchers.io) {
+        val entries = getEntriesForSession(sessionId).first()
+        val baseTimeMs = entries.firstOrNull()?.timestampMs ?: 0L
+        var count = 0L
+        BufferedWriter(OutputStreamWriter(output, Charsets.UTF_8)).use { writer ->
+            writer.write(CSV_HEADER)
+            writer.newLine()
+            for (entry in entries) {
+                val sensor = sensorsByPid[entry.pid]
+                val elapsedSec = (entry.timestampMs - baseTimeMs) / 1000.0
+                val safeName = escapeCsv(sensor?.displayName ?: entry.pid)
+                val safeUnit = escapeCsv(sensor?.unit ?: "")
+                val line = String.format(
+                    Locale.US,
+                    "%d,%.3f,%s,%s,%.4f,%s",
+                    entry.timestampMs,
+                    elapsedSec,
+                    entry.pid,
+                    safeName,
+                    entry.value,
+                    safeUnit
+                )
+                writer.write(line)
+                writer.newLine()
+                count++
+            }
+            writer.flush()
+        }
+        count
+    }
+
+    private fun escapeCsv(raw: String): String {
+        return if (raw.contains(',') || raw.contains('"') || raw.contains('\n')) {
+            "\"${raw.replace("\"", "\"\"")}\""
+        } else {
+            raw
+        }
+    }
+
     suspend fun deleteSession(session: LogSession) {
         withContext(dispatchers.io) {
             logSessionDao.deleteSession(
@@ -127,4 +175,8 @@ class LoggingRepository @Inject constructor(
         withContext(dispatchers.io) {
             logEntryDao.getEntryCountForSession(sessionId)
         }
+
+    companion object {
+        const val CSV_HEADER = "timestamp_ms,elapsed_sec,pid,sensor_name,value,unit"
+    }
 }

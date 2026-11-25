@@ -5,3 +5,10 @@ data class TelemetryFrame(
     val timestampMs: Long,
     val sensors: Map<String, Float>
 )
+
+data class LinkMetrics(
+    val supplyVoltage: Float? = null,
+    val latencyMs: Long? = null,
+    val pollingHz: Float = 0f,
+    val protocolName: String? = null
+)

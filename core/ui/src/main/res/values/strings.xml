@@ -19,19 +19,19 @@
     <string name="action_stop">Stop</string>
 
     <!-- Units -->
-    <string name="unit_percent">%</string>
-    <string name="unit_celsius">°C</string>
-    <string name="unit_fahrenheit">°F</string>
-    <string name="unit_kpa">kPa</string>
-    <string name="unit_rpm">rpm</string>
-    <string name="unit_kmh">km/h</string>
-    <string name="unit_mph">mph</string>
-    <string name="unit_km">km</string>
-    <string name="unit_mi">mi</string>
-    <string name="unit_degrees">°</string>
-    <string name="unit_grams_sec">grams/sec</string>
-    <string name="unit_seconds">sec</string>
-    <string name="unit_raw">Raw</string>
+    <string name="unit_percent" translatable="false">%</string>
+    <string name="unit_celsius" translatable="false">°C</string>
+    <string name="unit_fahrenheit" translatable="false">°F</string>
+    <string name="unit_kpa" translatable="false">kPa</string>
+    <string name="unit_rpm" translatable="false">rpm</string>
+    <string name="unit_kmh" translatable="false">km/h</string>
+    <string name="unit_mph" translatable="false">mph</string>
+    <string name="unit_km" translatable="false">km</string>
+    <string name="unit_mi" translatable="false">mi</string>
+    <string name="unit_degrees" translatable="false">°</string>
+    <string name="unit_grams_sec" translatable="false">grams/sec</string>
+    <string name="unit_seconds" translatable="false">sec</string>
+    <string name="unit_raw" translatable="false">Raw</string>
 
     <!-- Connection -->
     <string name="btn_connect_obd">Connect OBD-II</string>
@@ -119,11 +119,23 @@
     <string name="btn_clear_fault_codes">Clear Fault Codes</string>
     <string name="dialog_title_clear_fault_codes">Clear Fault Codes?</string>
     <string name="dialog_message_clear_fault_codes">This will erase all stored and pending fault codes and turn off the Check Engine Light. Are you sure you want to proceed?</string>
+    <string name="dialog_permanent_warning">Note: Permanent codes cannot be cleared with a scan tool and will remain until the ECU verifies system operation through drive cycles. Clear stored and pending codes anyway?</string>
     <string name="btn_clear_codes">Clear Codes</string>
     <string name="msg_no_fault_codes_detected">No fault codes detected. Your vehicle is healthy!</string>
     <string name="error_diagnostics_scan_failed">An error occurred. Please try again.</string>
     <string name="dtc_unknown_description">Unknown Code</string>
     <string name="dtc_unknown_fallback">Unknown Diagnostic Trouble Code</string>
+    <string name="mil_status_on">Check-engine light is on</string>
+    <string name="mil_status_off">Check-engine light is off</string>
+    <string name="dtc_confirmed_count_format">%1$d confirmed codes</string>
+    <string name="dtc_stored_header_format">STORED · %1$d</string>
+    <string name="dtc_stored_desc">Confirmed faults. These usually light the check-engine lamp.</string>
+    <string name="dtc_pending_header_format">PENDING · %1$d</string>
+    <string name="dtc_pending_desc">Seen during the current or last drive cycle, not yet confirmed.</string>
+    <string name="dtc_permanent_header_format">PERMANENT · %1$d</string>
+    <string name="dtc_permanent_desc">Clear only after the car re-tests the system and it passes. A scan tool cannot erase them.</string>
+    <string name="cd_share_dtc">Share Diagnostics Report</string>
+    <string name="cd_rescan_dtc">Rescan Fault Codes</string>
 
     <!-- DTC Types -->
     <string name="dtc_type_stored">Stored</string>
@@ -143,6 +155,18 @@
     <string name="label_mileage_with_unit_format">Mileage (%1$s)</string>
     <string name="label_fault_code_format">Fault Code: %1$s</string>
     <string name="label_mileage_format">Mileage: %1$d %2$s</string>
+    <string name="label_odometer">Odometer</string>
+    <string name="btn_update_odometer">Update</string>
+    <string name="btn_read_from_car">Read from car</string>
+    <string name="header_service_schedule">SERVICE SCHEDULE</string>
+    <string name="btn_add_service_schedule">+ Add</string>
+    <string name="msg_tap_to_record_service">Tap to record the last service</string>
+    <string name="service_remaining_format">%1$s left · %2$s left</string>
+    <string name="dialog_title_update_odometer">Update Odometer</string>
+    <string name="dialog_title_add_schedule">Add Service Schedule</string>
+    <string name="label_interval_km">Interval (km)</string>
+    <string name="label_interval_months">Interval (months)</string>
+    <string name="error_odometer_unsupported">ECU did not return odometer reading. Please enter manually.</string>
 
     <!-- Config -->
     <string name="title_ecu_configuration">ECU Configuration</string>

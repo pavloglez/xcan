@@ -20,6 +20,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:can"))
     implementation(libs.kable)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
 
@@ -28,4 +29,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
 }

@@ -32,10 +32,13 @@ class KonsistArchitectureTest {
     }
 
     @Test
-    fun `domain model layer does not import android framework classes`() {
+    fun `domain model and core can layers do not import android framework classes`() {
         Konsist.scopeFromProduction()
             .files
-            .filter { it.packagee?.name?.contains("model") == true || it.packagee?.name?.contains("domain") == true }
+            .filter {
+                val pkg = it.packagee?.name ?: ""
+                pkg.contains("model") || pkg.contains("domain") || pkg.startsWith("com.pavloglez.xcan.core.can")
+            }
             .assertTrue { file ->
                 file.imports.none { it.name.startsWith("android.") || it.name.startsWith("androidx.") }
             }

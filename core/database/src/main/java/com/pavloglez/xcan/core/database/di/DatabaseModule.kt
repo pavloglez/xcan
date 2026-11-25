@@ -6,10 +6,12 @@ import androidx.room.Room
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.pavloglez.xcan.core.database.XCanDatabase
+import com.pavloglez.xcan.core.database.dao.CanBusDao
 import com.pavloglez.xcan.core.database.dao.CarProfileDao
 import com.pavloglez.xcan.core.database.dao.LogEntryDao
 import com.pavloglez.xcan.core.database.dao.LogSessionDao
 import com.pavloglez.xcan.core.database.dao.MaintenanceDao
+import com.pavloglez.xcan.core.database.dao.ServiceScheduleDao
 import com.pavloglez.xcan.core.database.dao.TelemetryDao
 import dagger.Module
 import dagger.Provides
@@ -65,12 +67,19 @@ object DatabaseModule {
             DATABASE_NAME
         )
         .openHelperFactory(factory)
+        .addMigrations(XCanDatabase.MIGRATION_5_6)
         .fallbackToDestructiveMigration()
         .build()
     }
 
     @Provides
+    fun provideCanBusDao(database: XCanDatabase): CanBusDao = database.canBusDao()
+
+    @Provides
     fun provideMaintenanceDao(database: XCanDatabase): MaintenanceDao = database.maintenanceDao()
+
+    @Provides
+    fun provideServiceScheduleDao(database: XCanDatabase): ServiceScheduleDao = database.serviceScheduleDao()
 
     @Provides
     fun provideCarProfileDao(database: XCanDatabase): CarProfileDao = database.carProfileDao()

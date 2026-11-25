@@ -48,3 +48,8 @@ bin/
 gen/
 out/
 kspCaches/
+
+# Mobile Software Factory
+.checkpoints/
+.factory-worktrees/
+.factory-brain/prs/

@@ -1,15 +1,16 @@
 package com.pavloglez.xcan.feature.diagnostics
 
-import com.pavloglez.xcan.feature.diagnostics.presentation.DiagnosticsState
-import com.pavloglez.xcan.feature.diagnostics.presentation.ScanStatus
-
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.pavloglez.xcan.core.bluetooth.ConnectionStatus
 import com.pavloglez.xcan.core.model.DiagnosticTroubleCode
+import com.pavloglez.xcan.core.model.FreezeFrameSnapshot
+import com.pavloglez.xcan.core.ui.theme.XCanTheme
+import com.pavloglez.xcan.feature.diagnostics.presentation.DiagnosticsState
+import com.pavloglez.xcan.feature.diagnostics.presentation.ScanStatus
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -18,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w1000dp-h1800dp")
 class DiagnosticsScreenTest {
 
     @get:Rule
@@ -27,83 +28,104 @@ class DiagnosticsScreenTest {
     @Test
     fun `shows connect message when disconnected`() {
         composeTestRule.setContent {
-            DiagnosticsScreen(
-                state = DiagnosticsState(connectionStatus = ConnectionStatus.DISCONNECTED),
-                onScanClicked = {},
-                onClearClicked = {}
-            )
+            XCanTheme {
+                DiagnosticsScreen(
+                    state = DiagnosticsState(connectionStatus = ConnectionStatus.DISCONNECTED),
+                    onScanClicked = {},
+                    onClearClicked = {}
+                )
+            }
         }
 
         composeTestRule.onNodeWithText("Please connect to the OBD2 adapter to run a scan.").assertIsDisplayed()
     }
 
     @Test
-    fun `shows scan button when connected`() {
+    fun `shows scan key when connected and triggers scan`() {
         var clicked = false
         composeTestRule.setContent {
-            DiagnosticsScreen(
-                state = DiagnosticsState(connectionStatus = ConnectionStatus.CONNECTED),
-                onScanClicked = { clicked = true },
-                onClearClicked = {}
-            )
+            XCanTheme {
+                DiagnosticsScreen(
+                    state = DiagnosticsState(connectionStatus = ConnectionStatus.CONNECTED),
+                    onScanClicked = { clicked = true },
+                    onClearClicked = {}
+                )
+            }
         }
 
-        composeTestRule.onNodeWithText("Scan for Faults").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Scan for Faults").performClick()
+        composeTestRule.onNodeWithTag("btn_scan_dtcs").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_scan_dtcs").performClick()
         assertTrue(clicked)
     }
 
     @Test
-    fun `shows scanning loading indicator`() {
+    fun `shows Stitch scanning progress console and abort key when scanning`() {
+        var aborted = false
         composeTestRule.setContent {
-            DiagnosticsScreen(
-                state = DiagnosticsState(
-                    connectionStatus = ConnectionStatus.CONNECTED,
-                    scanStatus = ScanStatus.SCANNING
-                ),
-                onScanClicked = {},
-                onClearClicked = {}
-            )
+            XCanTheme {
+                DiagnosticsScreen(
+                    state = DiagnosticsState(
+                        connectionStatus = ConnectionStatus.CONNECTED,
+                        scanStatus = ScanStatus.SCANNING
+                    ),
+                    onScanClicked = {},
+                    onClearClicked = {},
+                    onAbortScan = { aborted = true }
+                )
+            }
         }
 
-        composeTestRule.onNodeWithText("Scanning…").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Scanning…").assertIsNotEnabled() // Button should be disabled
+        composeTestRule.onNodeWithText("BUS INTERROGATION").assertIsDisplayed()
+        composeTestRule.onNodeWithText("MODULE MATRIX").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_abort_scan").performClick()
+        assertTrue(aborted)
     }
 
     @Test
     fun `shows healthy message when no faults`() {
         composeTestRule.setContent {
-            DiagnosticsScreen(
-                state = DiagnosticsState(
-                    connectionStatus = ConnectionStatus.CONNECTED,
-                    scanStatus = ScanStatus.SUCCESS,
-                    faultCodes = emptyList()
-                ),
-                onScanClicked = {},
-                onClearClicked = {}
-            )
+            XCanTheme {
+                DiagnosticsScreen(
+                    state = DiagnosticsState(
+                        connectionStatus = ConnectionStatus.CONNECTED,
+                        scanStatus = ScanStatus.SUCCESS,
+                        faultCodes = emptyList()
+                    ),
+                    onScanClicked = {},
+                    onClearClicked = {}
+                )
+            }
         }
 
         composeTestRule.onNodeWithText("No fault codes detected. Your vehicle is healthy!").assertIsDisplayed()
     }
 
     @Test
-    fun `shows fault codes when success`() {
+    fun `shows fault codes and freeze frame snapshot when success`() {
         val code = DiagnosticTroubleCode("P0300", "Random/Multiple Cylinder Misfire Detected")
         composeTestRule.setContent {
-            DiagnosticsScreen(
-                state = DiagnosticsState(
-                    connectionStatus = ConnectionStatus.CONNECTED,
-                    scanStatus = ScanStatus.SUCCESS,
-                    faultCodes = listOf(code)
-                ),
-                onScanClicked = {},
-                onClearClicked = {}
-            )
+            XCanTheme {
+                DiagnosticsScreen(
+                    state = DiagnosticsState(
+                        connectionStatus = ConnectionStatus.CONNECTED,
+                        scanStatus = ScanStatus.SUCCESS,
+                        faultCodes = listOf(code),
+                        freezeFrame = FreezeFrameSnapshot(
+                            triggerDtc = "P0300",
+                            rpm = 2140f,
+                            speedKmh = 58f,
+                            coolantCelsius = 88f
+                        )
+                    ),
+                    onScanClicked = {},
+                    onClearClicked = {}
+                )
+            }
         }
 
         composeTestRule.onNodeWithText("P0300").assertIsDisplayed()
         composeTestRule.onNodeWithText("Random/Multiple Cylinder Misfire Detected").assertIsDisplayed()
         composeTestRule.onNodeWithText("STORED").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2140").assertIsDisplayed()
     }
 }

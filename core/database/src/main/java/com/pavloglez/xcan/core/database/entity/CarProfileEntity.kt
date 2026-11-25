@@ -12,23 +12,26 @@ data class CarProfileEntity(
     val make: String,
     val model: String,
     val year: Int,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val odometerKm: Int = 192015
 )
 
-fun CarProfileEntity.toDomainModel() = CarProfile(
+fun CarProfileEntity.toDomainModel(): CarProfile = CarProfile(
     id = id,
     name = name,
     make = make,
     model = model,
     year = year,
-    isActive = isActive
+    isActive = isActive,
+    odometerKm = odometerKm
 )
 
-fun CarProfile.toEntity() = CarProfileEntity(
+fun CarProfile.toEntity(): CarProfileEntity = CarProfileEntity(
     id = id,
     name = name,
     make = make,
     model = model,
     year = year,
-    isActive = isActive
+    isActive = isActive,
+    odometerKm = odometerKm
 )

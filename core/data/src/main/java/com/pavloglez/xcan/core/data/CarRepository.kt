@@ -44,4 +44,10 @@ class CarRepository @Inject constructor(
             carProfileDao.deleteProfile(carId)
         }
     }
+
+    suspend fun updateOdometer(carId: String, odometerKm: Int) {
+        withContext(dispatchers.io) {
+            carProfileDao.updateOdometer(carId, odometerKm)
+        }
+    }
 }

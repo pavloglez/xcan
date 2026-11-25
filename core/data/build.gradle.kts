@@ -20,6 +20,7 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:can"))
     implementation(project(":core:database"))
     implementation(project(":core:network"))
     implementation(project(":core:bluetooth"))
