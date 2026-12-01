@@ -15,7 +15,9 @@
 * **Language/Build:** Kotlin (2.2.10), AGP (9.4.0), Java 11, compileSdk 36, minSdk 33, targetSdk 36.
 * **UI:** Jetpack Compose (Material 3).
 * **Architecture Pattern:** MVI (State, Intent, Effect) with ViewModels.
-* **Multi-Module Structure:** The project is broken down into feature and core modules. For detailed architecture and responsibilities of each module, see the `README.md` file located at the root of each module's directory.
+* **Multi-Module Structure:** 14 modules (1 app, 7 core, 6 feature). For detailed architecture, see:
+  - **Root Navigation:** [`NAVIGATION.md`](../NAVIGATION.md) — 14-module DAG, task-to-code routing (≤2 hops).
+  - **Module Docs:** Each module's `README.md` (architecture, file index, MVI state/effect) + `NAVIGATION.md` (dependency flow, public API).
 * **Key Libraries:**
   * Dependency Injection: Hilt (v2.60.1)
   * Local Persistence: Room (v2.6.1) encrypted via SQLCipher (v4.6.1) with AndroidX Security Crypto MasterKey (AES256_GCM)
@@ -37,7 +39,7 @@
   * **Phase 0 (Project Setup & Multi-Module Scaffolding):** 11 core and feature modules configured with Gradle version catalogs.
   * **Phase 1 (Domain & Core Data):** Pure domain models, Room entities/DAOs, repositories, DataStore preferences, and WorkManager sync.
   * **Phase 2 (Hardware & BLE OBD2 Engine):** Kable BLE integration, ELM327 parser, SAE J1979 discovery bitmask parsing (PIDs 0100, 0120, 0140), priority command scheduler (fast vs. slow PID interleaving), and raw communication logging.
-  * **Phase 3 (UI System & Glassmorphism):** Design tokens, Emil Kowalski motion physics, Haze glassmorphism, and custom Canvas circular dials.
+  * **Phase 3 (UI System & Zero-Glass Hardware Theme):** Telemetry Spec-01 design tokens, Emil Kowalski motion physics, ChassisPanel/TactileKey/OscilloscopeTrace hardware components, and custom Canvas circular dials (no glassmorphism).
   * **Phase 4 (Feature Implementations):** Real-time Dashboard with car switcher & PID configuration bottom sheets, DTC Diagnostics scanner/clearer, Maintenance log history, Config unit toggles, and Telemetry Logging with Vico charts.
   * **Phase 5 (Security Architecture):** 256-bit SQLCipher database encryption backed by AndroidX Security `MasterKey` in `EncryptedSharedPreferences`.
 * **Next Up:** Physical ELM327 hardware edge-case benchmarking, telemetry CSV/JSON export routines, and CI/CD test automation.

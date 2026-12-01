@@ -3,6 +3,7 @@ package com.pavloglez.xcan.feature.dashboard.presentation
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pavloglez.xcan.core.bluetooth.BleDataSource
 import com.pavloglez.xcan.core.data.LoggingRepository
 import com.pavloglez.xcan.core.data.LoggingService
 import com.pavloglez.xcan.core.data.LoggingState
@@ -23,14 +24,25 @@ data class LoggingViewState(
 @HiltViewModel
 class LoggingViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val loggingRepository: LoggingRepository
+    private val loggingRepository: LoggingRepository,
+    private val bleDataSource: BleDataSource?
 ) : ViewModel() {
+
+    constructor(
+        context: Context,
+        loggingRepository: LoggingRepository
+    ) : this(
+        context = context,
+        loggingRepository = loggingRepository,
+        bleDataSource = null
+    )
 
     val state: StateFlow<LoggingViewState> = LoggingService.loggingState.map {
         LoggingViewState(it)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(ObdConstants.STOP_TIMEOUT_MS), LoggingViewState())
 
     fun startLogging(carId: String, carLabel: String) {
+        if (runCatching { bleDataSource?.isVirtualSession?.value ?: false }.getOrDefault(false)) return
         viewModelScope.launch {
             val sessionId = loggingRepository.startSession(carId, carLabel)
             val startMs = System.currentTimeMillis()

@@ -37,6 +37,14 @@
     <string name="btn_connect_obd">Connect OBD-II</string>
     <string name="btn_connecting">Connecting…</string>
     <string name="btn_disconnect">Disconnect</string>
+    <string name="btn_disconnect_sim">Disconnect [SIM]</string>
+    <string name="btn_connect_virtual_adapter">Connect to Virtual Adapter</string>
+    <string name="subtitle_virtual_adapter">STN2255 SIM · 20 PIDS · DTC · CAN · TRACK</string>
+    <string name="btn_enable_ble_scan">Enable Bluetooth Scan</string>
+    <string name="msg_ble_permission_needed_for_physical">Grant Bluetooth access to scan physical OBD-II dongles.</string>
+    <string name="toast_virtual_logging_disabled">VIRTUAL DEMO MODE — TELEMETRY LOG SAVING DISABLED</string>
+    <string name="toast_virtual_can_recording_disabled">CAN capture recording is disabled in Virtual Demo mode.</string>
+    <string name="notice_virtual_odometer_format">VIRTUAL ECU ODOMETER: %1$d %2$s (PROFILE NOT MODIFIED)</string>
     <string name="unknown_obd_device">Unknown OBD Device</string>
     <string name="permission_bluetooth_required">Bluetooth permissions are required</string>
     <string name="scanning_for_devices">Scanning for devices…</string>

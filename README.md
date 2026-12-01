@@ -15,29 +15,37 @@ XCan is an offline-first and reactive Android application designed for real-time
 
 This project follows a clean multi-module architecture adhering to MVI (Model-View-Intent) principles. State flows unidirectionally, with `ViewModel`s exposing a single `StateFlow` and accepting discrete intents.
 
-### Modules
+### Modules (14 Total)
 
-- [`:app`](app/README.md) - Main application container, Hilt DI setup, and type-safe global navigation.
-- [`:core:model`](core/model/README.md) - Pure domain models, SAE J1979 PID definitions, and interfaces shared across modules.
-- [`:core:database`](core/database/README.md) - Encrypted Room Database (SQLCipher), entities, and DAOs.
-- [`:core:data`](core/data/README.md) - Repositories, foreground `LoggingService`, DataStore preferences, and WorkManager sync.
-- [`:core:network`](core/network/README.md) - Retrofit API service and remote DTO synchronization (offline-first architecture).
-- [`:core:bluetooth`](core/bluetooth/README.md) - Kable BLE integration, ELM327 parsing, SAE J1979 PID discovery, and priority command scheduling.
-- [`:core:ui`](core/ui/README.md) - Reusable Compose components, custom Canvas dials, Emil Kowalski motion tokens, and Haze glassmorphism.
-- [`:feature:dashboard`](feature/dashboard/README.md) - Real-time vehicle telemetry dials, car profile switcher, and live sensor configuration.
-- [`:feature:diagnostics`](feature/diagnostics/README.md) - DTC (Diagnostic Trouble Code) scanning, inspection, and safe clearing routines.
-- [`:feature:config`](feature/config/README.md) - Global settings and unit preferences (Metric vs Imperial).
-- [`:feature:logging`](feature/logging/README.md) - Telemetry logging session management and interactive Vico timeseries charts.
-- [`:feature:maintenance`](feature/maintenance/README.md) - Vehicle service history tracking and maintenance logging timeline.
+**Core Infrastructure:**
+- [`:app`](app/README.md) - Application root, SQLCipher + Hilt setup, type-safe Navigation Compose, persistent chrome.
+- [`:core:model`](core/model/README.md) - Pure Kotlin domain models, SAE J1979 PID decoders, track math, coroutine dispatchers (zero Android imports).
+- [`:core:can`](core/can/README.md) - CAN frame parser, ISO-TP reassembler, UDS codec, 8-shard filter planner, TX safety policy.
+- [`:core:bluetooth`](core/bluetooth/README.md) - Kable BLE GATT transport, ELM327/STN parser, OBD-II polling, CAN bus snooping.
+- [`:core:database`](core/database/README.md) - SQLCipher v6 encrypted Room DB, 10 entities, 7 DAOs, Keystore passphrase.
+- [`:core:data`](core/data/README.md) - Repositories, foreground `LoggingService`, DataStore, WorkManager, GPS/IMU sources.
+- [`:core:network`](core/network/README.md) - Retrofit API, maintenance sync DTO, offline-first background sync.
+- [`:core:ui`](core/ui/README.md) - Telemetry Spec-01 Zero-Glass theme, Space Mono font, `ChassisPanel`, `TactileKey`, `OscilloscopeTrace`, `XCanSprings`.
 
-*(Note: Please refer to the `README.md` located inside each specific module directory for detailed documentation about that module's specific responsibilities and architecture).*
+**Feature Modules:**
+- [`:feature:dashboard`](feature/dashboard/README.md) - Live 6-instrument Bento cockpit, Track Mode lap timer, BLE scanner, PID selector.
+- [`:feature:canbus`](feature/canbus/README.md) - 4-tab CAN analyzer (SCAN/SNIFF/TX/UDS/LOGS), ECU discovery, 4-gate TX console, candump/CSV export.
+- [`:feature:diagnostics`](feature/diagnostics/README.md) - Mode 03/07/0A DTC scanner, Mode 02 freeze-frame, Mode 0101 readiness grid, 1.2s Mode 04 clear.
+- [`:feature:logging`](feature/logging/README.md) - Telemetry archive, synchronized `OscilloscopeTrace` playback analyzer, SAF CSV export.
+- [`:feature:maintenance`](feature/maintenance/README.md) - Service interval `SegmentedMeter`, maintenance logbook, live PID 01A6 odometer sync.
+- [`:feature:config`](feature/config/README.md) - Metric/Imperial toggle, ISO 15765-4 protocol selector, BLE adapter plate, feature launch keys.
+
+**Documentation:**
+- **Start Here:** [`NAVIGATION.md`](NAVIGATION.md) — 14-module DAG, task-to-code routing (≤2 hops), global invariants.
+- **Each Module:** `<module>/NAVIGATION.md` (internal dependency flow + public contracts) + `<module>/README.md` (detailed architecture).
+- **Design System:** [`DESIGN.md`](DESIGN.md) — Telemetry Spec-01 tokens, typography, Zero-Glass (no glassmorphism), mechanical UI kit.
 
 ## Technology Stack
 
 - **Language:** Kotlin 2.2.10
 - **Android Gradle Plugin (AGP):** 9.4.0 (compileSdk 36, minSdk 33, targetSdk 36)
 - **UI Toolkit:** Jetpack Compose (Material 3) with Compose BOM 2026.02.01
-- **Visual Effects:** Haze (v1.7.2) for dynamic real-time glassmorphism
+- **Visual Effects:** Zero-Glass hardware aesthetic with Telemetry Spec-01 tokens (no blur/glassmorphism)
 - **Telemetry Charting:** Vico Compose (v2.1.2)
 - **Navigation:** Jetpack Navigation Compose (v2.8.0) with Kotlinx Serialization type-safe routes
 - **Dependency Injection:** Dagger Hilt (v2.60.1)
@@ -78,7 +86,15 @@ This project follows a clean multi-module architecture adhering to MVI (Model-Vi
 
 ## Design
 
-The UI utilizes a technical, high-performance aesthetic, built on top of a Deep Charcoal Gray background with Electric Blue and Neon Green accents. It incorporates Emil Kowalski motion tokens for spring physics, bounce clicks, and smooth staggered screen entrances, coupled with Haze-powered frosted glassmorphic cards.
+XCan follows **Telemetry Spec-01** (Stitch `projects/14137609550034891572`), a retro-futuristic automotive instrument aesthetic inspired by Dieter Rams industrial design and Teenage Engineering hardware. The UI features:
+
+- **Zero-Glass Discipline:** No blurred glassmorphism. Depth conveyed through `1dp` hairline borders, inner cutouts, and `3dp` mechanical key lips.
+- **Hardware Metaphor:** Anodized graphite chassis (`#0D0E0F`–`#343536`), silkscreened Chalk bezels (`#E8E8E6`), Vermilion (`#FF4400`), and LED Amber (`#FFB800`).
+- **Tabular Monospace:** Bundled offline **Space Mono** (`tnum` tabular figures) for jitter-free high-frequency CAN/OBD polling readouts.
+- **Tactile Interaction:** Mechanical `TactileKey` pushbuttons, `XCanSprings` motion physics, and Emil Kowalski spring-interpolated animations.
+- **Custom Hardware Components:** `ChassisPanel`, `SegmentedMeter`, `OscilloscopeTrace` (dot-matrix waveform scope), and `GhostReadout` LCD-style displays.
+
+See [`DESIGN.md`](DESIGN.md) for detailed design tokens and component specifications.
 
 ## License
 

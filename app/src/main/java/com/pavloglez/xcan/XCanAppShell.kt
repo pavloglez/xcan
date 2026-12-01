@@ -77,7 +77,8 @@ fun XCanAppShell(
     linkMetrics: LinkMetrics,
     onSelectCar: (String) -> Unit,
     onAddCar: (make: String, model: String, year: Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isVirtualSession: Boolean = false
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -144,6 +145,7 @@ fun XCanAppShell(
                 activeCarLabel = carLabel,
                 isConnected = isConnected,
                 isRecording = isRecording,
+                isVirtualSession = isVirtualSession,
                 protocolShort = linkMetrics.protocolName,
                 supplyVoltage = linkMetrics.supplyVoltage,
                 onCarSwitchClick = { showVehicleSheet = true },

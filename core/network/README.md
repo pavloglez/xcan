@@ -1,24 +1,37 @@
-# Network Core Module (`:core:network`)
+# `:core:network` — REST API Contracts & Remote Sync DTOs
 
-The `:core:network` module provides HTTP client abstractions, remote REST API service contracts, and Data Transfer Objects (DTOs) for cloud synchronization.
+HTTP client configuration and wire DTOs supporting background cloud synchronization of vehicle maintenance records.
 
-## Architecture Role
+- **Namespace:** `com.pavloglez.xcan.core.network`
+- **Plugins:** `com.android.library`, `hilt`, `ksp`
+- **Depends On:** `:core:model` (+ Retrofit, OkHttp, Gson)
+- **Consumed By:** `:core:data`
 
-### API Service Contracts (`XCanApiService`)
-- **`GET v1/maintenance`**: Retrieves remote vehicle maintenance records from the cloud.
-- **`POST v1/maintenance/sync`**: Uploads batches of local maintenance records (`List<MaintenanceLogDto>`) to synchronize across devices.
+## Package & File Index
 
-### Data Transfer Objects (DTOs)
-- **`MaintenanceLogDto`**: JSON serialization model mapping between remote payloads and local domain models (`MaintenanceLog`).
+### `com.pavloglez.xcan.core.network` — Retrofit Service Contract
 
-### Dependency Injection (`NetworkModule`)
-- Exposes singleton instances of Retrofit, OkHttpClient, and `XCanApiService` configured with `GsonConverterFactory` and base URL (`https://mock.xcantelemetry.com/api/v1/`).
+| File | Key Symbols | Responsibility |
+| :--- | :--- | :--- |
+| `XCanApiService.kt` | `XCanApiService` | Retrofit `suspend` endpoints for fetching (`GET`) and batch-uploading (`POST`) maintenance logs. |
 
-### Offline-First Philosophy
-Network calls are decoupled from the UI and invoked exclusively via background synchronization workers (`SyncWorker` in `:core:data`). If the device is offline or without cellular connectivity, local Room operations proceed without interruption.
+### `com.pavloglez.xcan.core.network.di` — Dependency Injection
 
-## Dependencies
-- `:core:model`
-- Retrofit (v2.11.0) & OkHttp (v4.12.0)
-- Gson
+| File | Key Symbols | Responsibility |
+| :--- | :--- | :--- |
+| `NetworkModule.kt` | `NetworkModule` | Hilt `SingletonComponent` provider building `Retrofit` (`GsonConverterFactory`) and `XCanApiService`. |
 
+### `com.pavloglez.xcan.core.network.model` — Wire DTOs
+
+| File | Key Symbols | Responsibility |
+| :--- | :--- | :--- |
+| `MaintenanceLogDto.kt` | `MaintenanceLogDto`, `toDomainModel()`, `toDto()` | Gson `@SerializedName` wire payload and bidirectional mappers to `MaintenanceLog`. |
+
+## Architecture & Runtime Contracts
+
+- **Offline-First Boundary:** Consumed exclusively by `:core:data` (`MaintenanceRepository` / `SyncWorker`); `:feature:*` modules never call network APIs directly.
+- **TLS Pinning:** Domain pinning for `mock.xcantelemetry.com` is configured in `:app/src/main/res/xml/network_security_config.xml`.
+
+## Tests
+
+- None currently in `:core:network` (exercised via mocked `XCanApiService` in `:core:data` tests).

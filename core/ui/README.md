@@ -1,20 +1,50 @@
-# UI Core Module (`:core:ui`)
+# `:core:ui` — `Telemetry Spec-01` Design System & Hardware Compose Kit
 
-The `:core:ui` module encapsulates the **Telemetry Spec-01 (`Retro Futuristic OBD2 Scanner`)** design system, tokens, bundled `Space Mono` typography, Apple Fluid Interfaces spring physics, same-frame haptics, and industrial hardware Compose kit for XCan.
+Zero-Glass industrial UI foundation providing color/dimension tokens, bundled offline `Space Mono` tabular typography, harmonic spring & gesture physics, same-frame haptics, and tactile Compose hardware primitives.
 
-## Architecture Role
+- **Namespace:** `com.pavloglez.xcan.core.ui`
+- **Plugins:** `com.android.library`, `kotlin.compose`
+- **Depends On:** None (leaf UI module — decoupled from `:core:model`)
+- **Consumed By:** `:app`, all `:feature:*` modules
 
-### Design System & Theme (`theme/`)
-- **Palette (`Color.kt`)**: Zero-Glass anodized graphite chassis hierarchy (`ChassisLowest #0D0E0F` → `ChassisHighest #343536`), silkscreened `Chalk #E8E8E6`, kinetic safety `Vermilion #FF4400`, warning `Amber #FFB800`, and `RacingGreen #00E676`.
-- **Typography (`Type.kt`)**: Offline bundled Google Fonts `Space Mono` Regular & Bold (`tnum` tabular figures across all scales with `>= 10sp` cockpit legibility).
-- **Motion & Physics (`Motion.kt`, `Animations.kt`, `BounceClick.kt`, `XCanHaptics.kt`)**: Velocity-preserving `XCanSprings` (`appleSpring` damping + response), exponential momentum projection & edge rubber-banding (`XCanPhysics`), same-frame API 33 `XCanHaptics`, GPU-only `graphicsLayer` transforms, and live `ContentObserver`-backed `rememberReducedMotion()` support.
+## Package & File Index
 
-### Shared Hardware Kit (`components/`)
-- **`ChassisPanel` & `ChamferShape`**: Graphite or Chalk-inverted plates with `1dp` hairline borders, inner cutouts, and `+` corner registration crosshairs.
-- **`ModuleHeader` & `StatusPill`**: Clean indexed section headers (`[01] ENGINE RPM`) and rectangular industrial status badges.
-- **`GhostReadout`**: Tabular readouts layered above `8888` ghost LCD backplates (`--.-` when disconnected/unsupported).
-- **`SegmentedMeter` & `VerticalSegmentedLadder`**: Discrete LED strips with Chalk → Amber → Vermilion safety zones and accessibility `ProgressBarRangeInfo` semantics.
-- **`TactileKey` & `TactileHoldKey`**: Teenage Engineering mechanical pushbuttons with `3dp` solid bottom lip, `48dp` minimum hit bounds, spring depression, same-frame haptic tick, and `1.2s` hold-to-confirm hazard fill.
-- **`OscilloscopeTrace` & `WireframeSpeedDial`**: Custom `Canvas` dot-matrix waveform scope (supporting 1:1 direct pointer drag, grab-offset tracking, momentum fling settle, and edge rubber-banding) and spring-interpolated circular speed dial.
-- **`HwToastBanner` & `ChassisVehicleSheet`**: Zero-Glass hardware notification / 5-second undo banner and unified vehicle garage bottom sheet.
-- **`HwTopBar` & `HwBottomNav`**: Persistent two-tier telemetry status header and 4-slot boxed navigation bar (`[01] DASH · [02] LOGS · [03] DTC · [04] CONF`) with spring-sliding active indicator.
+### `com.pavloglez.xcan.core.ui.theme` — Design Tokens, Typography & Motion Physics
+
+| File | Key Symbols | Responsibility |
+| :--- | :--- | :--- |
+| `Color.kt` | `ChassisLowest`..`ChassisHighest`, `Chalk`, `Vermilion`, `Amber`, `RacingGreen`, `LedRed`, `GridGray`, `GhostSegment` | Zero-Glass anodized graphite surface hierarchy, Chalk silkscreen neutrals, and phosphor signal tokens. |
+| `Motion.kt` | `XCanEasing`, `XCanDuration`, `appleSpring()`, `XCanSprings`, `XCanPhysics` | Cubic-bezier curves, damping/response harmonic springs (`keyPress`, `sheet`, `dialRotation`, `gaugeSweep`), momentum projection, and edge rubber-banding. |
+| `Theme.kt` | `XCanTheme` | Material 3 dark `ColorScheme` and `Typography` wrapper enforcing `Telemetry Spec-01` tokens. |
+| `Type.kt` | `SpaceMonoFamily`, `TelemetryType`, `Typography` | Offline bundled `Space Mono` Regular/Bold type scale (`DisplayHero` 44sp -> `LabelSm` 10sp) with `tnum` tabular figures. |
+| `XCanTokens.kt` | `XCanTokens` | Corner radii (`2dp`..`8dp`), `1dp` hairline borders, `3dp` keycap lips, spacing grid, dial sweep angles, and ghost segment alpha. |
+
+### `com.pavloglez.xcan.core.ui.components` — Hardware Primitives & Navigation Chrome
+
+| File | Key Symbols | Responsibility |
+| :--- | :--- | :--- |
+| `Animations.kt` | `rememberReducedMotion()`, `Modifier.staggerEnter()` | Live `ANIMATOR_DURATION_SCALE` accessibility observer and viewport-capped (`index < 8`) GPU-layer staggered entry modifier. |
+| `BounceClick.kt` | `Modifier.bounceClick()`, `Modifier.pressBounce()` | Velocity-continuous `graphicsLayer` press depression (`0.97x`), haptic tick, and `48dp` minimum touch-target enforcement. |
+| `ChassisVehicleSheet.kt` | `ChassisVehicleItem`, `ChassisVehicleSheet` | Modal bottom sheet for switching active vehicles or registering a new year/make/model chassis. |
+| `HwNavigationChrome.kt` | `HwNavTab`, `HwTopBar`, `HwBottomNav` | Persistent two-tier telemetry status bar (REC beacon, protocol, voltage, car switcher) and 4-slot bottom nav with spring indicator. |
+| `HwToastBanner.kt` | `HwToastBanner` | Zero-Glass hardware status and 5-second undo notification banner with polite live-region accessibility semantics. |
+| `OscilloscopeTrace.kt` | `OscilloscopeTrace`, `WireframeSpeedDial` | Custom `Canvas` dot-matrix waveform scope (1:1 pointer scrub, rubber-banding, momentum fling) and spring-interpolated circular speed dial. |
+| `TelemetryHardwareKit.kt` | `LocalActiveCarName`, `ChamferShape`, `TactileKeyVariant`, `ChassisPanel`, `ModuleHeader`, `GhostReadout`, `SegmentedMeter`, `VerticalSegmentedLadder`, `TactileKey`, `TactileHoldKey`, `StatusPill`, `LinkFooterStrip` | Core tactile instrument kit: chamfered/crosshaired panels, `8888` ghost LCDs, LED meters, 3D-lipped keys (`1.2s` hold-to-confirm), and status badges. |
+| `XCanBackground.kt` | `XCanBackground` | Legacy background container wrapper (unreferenced). |
+| `XCanComponents.kt` | `XCanCard`, `XCanButton`, `XCanDivider` | Legacy Material 3 surface/button/divider wrappers (unreferenced). |
+| `XCanHaptics.kt` | `XCanHaptics`, `rememberXCanHaptics()` | Same-frame `View.performHapticFeedback` wrapper (`tick`, `segmentTick`, `confirm`, `reject`), safe in `LocalInspectionMode`. |
+
+## Resources (`src/main/res/`)
+
+- `font/space_mono_regular.ttf`, `font/space_mono_bold.ttf` — Bundled offline monospace font files.
+- `values/strings.xml`, `values-es/strings.xml` — English and Spanish localized UI string catalogs.
+
+## Architecture & Runtime Contracts
+
+- **Zero-Glass Discipline:** Never introduce blurred translucent surfaces or drop-shadow glows; depth uses `1dp` hairline borders (`GridGray`) and `3dp` solid keycap lips (`DESIGN.md`).
+- **GPU-Only Motion & Reduced Motion:** Animate `graphicsLayer` (`scaleX`, `scaleY`, `translationY`, `alpha`) via `XCanSprings`, and gate non-essential motion on `rememberReducedMotion()`.
+- **Domain Decoupling:** Keep `:core:ui` free of `:core:model` imports; map domain objects to primitive/UI parameters at the `:app` or `:feature:*` boundary.
+
+## Tests (`src/test/java/com/pavloglez/xcan/core/ui/theme/`)
+
+- `MotionPhysicsTest.kt` — Verifies `appleSpring` harmonic stiffness conversion, `projectMomentum` symmetry, and `rubberBand` asymptotic clamping.

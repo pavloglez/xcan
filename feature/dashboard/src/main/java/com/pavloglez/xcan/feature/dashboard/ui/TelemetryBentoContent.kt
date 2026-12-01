@@ -600,8 +600,8 @@ private fun AdapterConnectionModule(
                 }
                 ConnectionStatus.CONNECTED -> {
                     TactileKey(
-                        label = "Disconnect",
-                        variant = TactileKeyVariant.CHARCOAL,
+                        label = if (state.isVirtualSession) "Disconnect [SIM]" else "Disconnect",
+                        variant = if (state.isVirtualSession) TactileKeyVariant.AMBER else TactileKeyVariant.CHARCOAL,
                         testTag = "btn_disconnect_obd",
                         onClick = onDisconnect,
                         modifier = Modifier.weight(1.4f)
@@ -683,7 +683,7 @@ private fun HardwareActionStrip(
                     TactileKey(
                         label = "[REC LOG]",
                         icon = Icons.Filled.FiberManualRecord,
-                        variant = TactileKeyVariant.VERMILION,
+                        variant = if (state.isVirtualSession) TactileKeyVariant.CHARCOAL else TactileKeyVariant.VERMILION,
                         testTag = "btn_rec_log",
                         onClick = onStartLog,
                         modifier = Modifier.weight(1f)

@@ -71,6 +71,7 @@ class CanBusRepositoryImpl @Inject constructor(
     override val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
     override val adapterCapabilities: StateFlow<AdapterCapabilities?> = canBusDataSource.adapterCapabilities
+    override val isVirtualSession: StateFlow<Boolean> = canBusDataSource.isVirtualSession
     override val liveFrames: Flow<CanFrame> = canBusDataSource.frames
     override val liveDidReadings: Flow<UdsDidReading> = canBusDataSource.didReadings
     override val monitorWarnings: Flow<MonitorWarning> = canBusDataSource.warnings
@@ -81,13 +82,18 @@ class CanBusRepositoryImpl @Inject constructor(
     override val lastVerifiedSpeedKph: StateFlow<Float?> = canBusDataSource.lastVerifiedSpeedKph
 
     init {
-        // Persist every TX audit event automatically into SQLCipher storage
+        // Persist every TX audit event automatically into SQLCipher storage (skipped in virtual demo mode)
         scope.launch {
             canBusDataSource.txAuditEvents.collect { record ->
-                canBusDao.insertTxAudit(record.toEntity())
+                if (!isVirtualModeActive()) {
+                    canBusDao.insertTxAudit(record.toEntity())
+                }
             }
         }
     }
+
+    private fun isVirtualModeActive(): Boolean =
+        runCatching { canBusDataSource.isVirtualSession.value }.getOrDefault(false)
 
     override fun observeSavedEcus(): Flow<List<EcuNode>> {
         return canBusDao.observeEcuNodes().map { list -> list.map { it.toDomain() } }
@@ -103,7 +109,7 @@ class CanBusRepositoryImpl @Inject constructor(
 
     override fun discoverEcus(options: DiscoveryOptions): Flow<DiscoveryEvent> {
         return canBusDataSource.discoverEcus(options).onEach { event ->
-            if (event is DiscoveryEvent.Done && event.ecus.isNotEmpty()) {
+            if (event is DiscoveryEvent.Done && event.ecus.isNotEmpty() && !isVirtualModeActive()) {
                 val now = System.currentTimeMillis()
                 withContext(dispatcherProvider.io) {
                     canBusDao.upsertEcuNodes(event.ecus.map { it.toEntity(now) })
@@ -121,6 +127,9 @@ class CanBusRepositoryImpl @Inject constructor(
     }
 
     override suspend fun startRecording(sessionName: String, busProfile: CanBusProfile): String {
+        if (isVirtualModeActive()) {
+            throw IllegalStateException("CAN capture recording is disabled in Virtual Demo mode.")
+        }
         stopRecording()
         val sessionId = UUID.randomUUID().toString()
         val startedAt = System.currentTimeMillis()

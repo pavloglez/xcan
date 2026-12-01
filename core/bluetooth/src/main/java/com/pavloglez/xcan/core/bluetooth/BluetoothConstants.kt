@@ -110,4 +110,11 @@ object BluetoothConstants {
     const val MAC_REGEX_PATTERN = "([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})"
     const val MAC_MASK_PREFIX = "XX:XX:XX:XX:"
     const val MAC_UNMASKED_CHARS = 5
+
+    // --- Virtual Demo Adapter ---
+    const val VIRTUAL_ADAPTER_ADDRESS = "DEMO:ELM327:VIRTUAL"
+    const val VIRTUAL_ADAPTER_NAME = "XCan Virtual STN2255"
+    const val VIRTUAL_TELEMETRY_POLL_INTERVAL_MS = 35L
+    const val VIRTUAL_COMMAND_LATENCY_MS = 10L
+    const val VIRTUAL_CAN_FRAME_INTERVAL_MS = 20L
 }

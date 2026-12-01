@@ -79,6 +79,8 @@ class BleDataSourceImpl @Inject constructor(
 
     override val adapterCapabilities: StateFlow<AdapterCapabilities?> = transport.adapterCapabilities
 
+    override val isVirtualSession: StateFlow<Boolean> = transport.isVirtual
+
     override val connectionState: Flow<ConnectionStatus> = transport.state.map { transportState ->
         when (transportState) {
             TransportState.Disconnected -> ConnectionStatus.DISCONNECTED
@@ -105,6 +107,7 @@ class BleDataSourceImpl @Inject constructor(
                     }
                     TransportState.Disconnected, is TransportState.Error -> {
                         pollingJob?.cancel()
+                        currentSensors.clear()
                         _sensorScanStatus.value = SensorScanStatus.IDLE
                         _linkMetrics.value = LinkMetrics()
                     }
@@ -173,6 +176,10 @@ class BleDataSourceImpl @Inject constructor(
         connectionJob = scope.launch {
             transport.connect(macAddress)
         }
+    }
+
+    override suspend fun connectVirtual() {
+        connect(BluetoothConstants.VIRTUAL_ADAPTER_ADDRESS)
     }
 
     override suspend fun disconnect() {
@@ -245,7 +252,12 @@ class BleDataSourceImpl @Inject constructor(
                         }
                     }
                 }
-                delay(BluetoothConstants.TELEMETRY_POLL_INTERVAL_MS)
+                val pollIntervalMs = if (transport.isVirtual.value) {
+                    BluetoothConstants.VIRTUAL_TELEMETRY_POLL_INTERVAL_MS
+                } else {
+                    BluetoothConstants.TELEMETRY_POLL_INTERVAL_MS
+                }
+                delay(pollIntervalMs)
             }
         }
     }

@@ -316,6 +316,11 @@ class CanBusViewModel @Inject constructor(
 
     private fun toggleRecording() {
         viewModelScope.launch(dispatcherProvider.io) {
+            val isVirtual = canBusRepository.isVirtualSession.value
+            if (isVirtual) {
+                _effect.tryEmit(CanBusEffect.ShowMessage("VIRTUAL DEMO MODE — CAN capture saving disabled"))
+                return@launch
+            }
             if (_state.value.isRecording) {
                 canBusRepository.stopRecording()
                 _effect.tryEmit(CanBusEffect.ShowMessage("CAN capture saved to encrypted storage."))

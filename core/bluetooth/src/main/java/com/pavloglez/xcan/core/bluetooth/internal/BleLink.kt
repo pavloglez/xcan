@@ -6,6 +6,10 @@ import com.juul.kable.State
 import com.juul.kable.WriteType
 import com.juul.kable.characteristicOf
 import com.juul.kable.peripheral
+import com.pavloglez.xcan.core.bluetooth.BluetoothConstants
+import com.pavloglez.xcan.core.bluetooth.internal.virtual.VirtualElmBleLink
+import com.pavloglez.xcan.core.bluetooth.internal.virtual.VirtualVehicleEngine
+import com.pavloglez.xcan.core.model.DispatcherProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,9 +34,20 @@ interface BleLinkFactory {
 }
 
 @Singleton
-class KableBleLinkFactory @Inject constructor() : BleLinkFactory {
+class KableBleLinkFactory @Inject constructor(
+    private val virtualVehicleEngine: VirtualVehicleEngine,
+    private val dispatcherProvider: DispatcherProvider
+) : BleLinkFactory {
     override fun create(scope: CoroutineScope, macAddress: String): BleLink {
-        return KableBleLink(scope.peripheral(macAddress))
+        return if (macAddress == BluetoothConstants.VIRTUAL_ADAPTER_ADDRESS) {
+            VirtualElmBleLink(
+                scope = scope,
+                engine = virtualVehicleEngine,
+                dispatcherProvider = dispatcherProvider
+            )
+        } else {
+            KableBleLink(scope.peripheral(macAddress))
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.pavloglez.xcan.core.bluetooth
 
 import com.pavloglez.xcan.core.model.AdapterCapabilities
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface TransportState {
@@ -27,6 +28,8 @@ sealed interface ElmResponse {
 interface ElmTransport {
     val state: StateFlow<TransportState>
     val adapterCapabilities: StateFlow<AdapterCapabilities?>
+    val isVirtual: StateFlow<Boolean>
+        get() = FALSE_STATE
     val logs: Flow<String>
 
     suspend fun connect(macAddress: String)
@@ -49,4 +52,8 @@ interface ElmTransport {
         monitorCommand: String,
         setupTimeoutMs: Long = BluetoothConstants.DEFAULT_COMMAND_TIMEOUT_MS
     ): Flow<String>
+
+    companion object {
+        private val FALSE_STATE: StateFlow<Boolean> = MutableStateFlow(false)
+    }
 }

@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                 val connectionStatus by bleDataSource.connectionState.collectAsStateWithLifecycle(
                     initialValue = ConnectionStatus.DISCONNECTED
                 )
+                val isVirtualSession by bleDataSource.isVirtualSession.collectAsStateWithLifecycle()
                 val linkMetrics by bleDataSource.linkMetrics.collectAsStateWithLifecycle(
                     initialValue = com.pavloglez.xcan.core.model.LinkMetrics()
                 )
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
                         allCars = allCars,
                         isConnected = connectionStatus == ConnectionStatus.CONNECTED,
                         isRecording = loggingState is LoggingState.Recording,
+                        isVirtualSession = isVirtualSession,
                         linkMetrics = linkMetrics,
                         onSelectCar = { carId ->
                             lifecycleScope.launch { carRepository.setActiveCar(carId) }

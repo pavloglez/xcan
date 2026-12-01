@@ -13,6 +13,7 @@ import com.pavloglez.xcan.core.model.TxRequest
 import com.pavloglez.xcan.core.model.TxResult
 import com.pavloglez.xcan.core.model.UdsDidReading
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface CanBusDataSource {
     val adapterCapabilities: StateFlow<AdapterCapabilities?>
+    val isVirtualSession: StateFlow<Boolean>
+        get() = FALSE_STATE
     val frames: Flow<CanFrame>
     val didReadings: Flow<UdsDidReading>
     val warnings: Flow<MonitorWarning>
@@ -38,4 +41,8 @@ interface CanBusDataSource {
     fun disarmTransmitter()
     suspend fun refreshVehicleSpeedKph(): Float?
     suspend fun transmit(request: TxRequest): TxResult
+
+    companion object {
+        private val FALSE_STATE: StateFlow<Boolean> = MutableStateFlow(false)
+    }
 }

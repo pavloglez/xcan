@@ -49,6 +49,9 @@ class KableElmTransport @Inject constructor(
     private val _adapterCapabilities = MutableStateFlow<AdapterCapabilities?>(null)
     override val adapterCapabilities: StateFlow<AdapterCapabilities?> = _adapterCapabilities.asStateFlow()
 
+    private val _isVirtual = MutableStateFlow(false)
+    override val isVirtual: StateFlow<Boolean> = _isVirtual.asStateFlow()
+
     private val _logs = MutableSharedFlow<String>(extraBufferCapacity = BluetoothConstants.LOG_BUFFER_CAPACITY)
     override val logs: Flow<String> = _logs.asSharedFlow()
 
@@ -73,8 +76,14 @@ class KableElmTransport @Inject constructor(
         withContext(dispatcherProvider.io) {
             commandMutex.withLock {
                 teardownInternal()
+                val virtual = macAddress == BluetoothConstants.VIRTUAL_ADAPTER_ADDRESS
+                _isVirtual.value = virtual
                 _state.value = TransportState.Initializing
-                log("Connecting to adapter ${maskMac(macAddress)}...")
+                if (virtual) {
+                    log("Connecting to ${BluetoothConstants.VIRTUAL_ADAPTER_NAME}...")
+                } else {
+                    log("Connecting to adapter ${maskMac(macAddress)}...")
+                }
 
                 val link = linkFactory.create(scope, macAddress)
                 var attempt = 0
@@ -229,6 +238,7 @@ class KableElmTransport @Inject constructor(
                     activeLink = null
                     rxJob?.cancel()
                     _adapterCapabilities.value = null
+                    _isVirtual.value = false
                     _state.value = TransportState.Disconnected
                 }
             } catch (_: CancellationException) {
@@ -403,6 +413,7 @@ class KableElmTransport @Inject constructor(
         val link = activeLink
         activeLink = null
         _adapterCapabilities.value = null
+        _isVirtual.value = false
         assembler.clear()
         drainPendingTokens()
         if (link != null) {

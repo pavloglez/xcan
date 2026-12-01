@@ -122,8 +122,12 @@ class MaintenanceViewModel @Inject constructor(
                     val ecuOdometerKm = bleDataSource?.querySinglePid(ObdConstants.PID_ODOMETER)
                     _isReadingOdometer.value = false
                     val currentCar = state.value.activeCar
+                    val isVirtual = bleDataSource?.isVirtualSession?.value == true
                     if (ecuOdometerKm != null && ecuOdometerKm > 0f && currentCar != null) {
-                        carRepository.updateOdometer(currentCar.id, ecuOdometerKm.toInt())
+                        // Skip database update in virtual mode (preserve real user data)
+                        if (!isVirtual) {
+                            carRepository.updateOdometer(currentCar.id, ecuOdometerKm.toInt())
+                        }
                     } else {
                         _promptManualOdometer.value = true
                     }

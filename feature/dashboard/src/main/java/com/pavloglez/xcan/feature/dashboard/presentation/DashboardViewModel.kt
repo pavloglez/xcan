@@ -27,9 +27,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,7 +53,8 @@ data class DashboardState(
     val geoFix: GeoFix? = null,
     val motion: MotionReading? = null,
     val estimatedGear: String = "--",
-    val trackSession: TrackSessionState = TrackSessionState()
+    val trackSession: TrackSessionState = TrackSessionState(),
+    val isVirtualSession: Boolean = false
 )
 
 sealed interface DashboardEffect {
@@ -104,6 +107,15 @@ class DashboardViewModel @Inject constructor(
     private val _supportedSensors = MutableStateFlow<List<ObdSensor>>(emptyList())
     private val _overlay = MutableStateFlow(LocalTelemetryOverlay())
     private val _locationEnabled = MutableStateFlow(true)
+    private var wasVirtualConnected: Boolean = false
+
+    private val virtualSessionFlow: Flow<Boolean> = runCatching { bleDataSource.isVirtualSession }
+        .getOrElse { flowOf(false) }
+        .onStart { emit(false) }
+        .distinctUntilChanged()
+
+    private fun isVirtualActive(): Boolean =
+        runCatching { bleDataSource.isVirtualSession.value }.getOrDefault(false)
 
     private val activeCarSelectedSensors = carRepository.getActiveCar()
         .flatMapLatest { car ->
@@ -128,7 +140,11 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             bleDataSource.connectionState.collect { status ->
                 if (status == ConnectionStatus.CONNECTED) {
+                    wasVirtualConnected = isVirtualActive()
                     scanSensors(forceRescan = false)
+                } else if (status == ConnectionStatus.DISCONNECTED && wasVirtualConnected) {
+                    wasVirtualConnected = false
+                    _supportedSensors.value = emptyList()
                 }
             }
         }
@@ -208,7 +224,8 @@ class DashboardViewModel @Inject constructor(
         activeCarSelectedSensors,
         sensorRepository.getSensors(),
         bleDataSource.linkMetrics,
-        _overlay
+        _overlay,
+        virtualSessionFlow
     ) { args ->
         val liveFrame = args[0] as? TelemetryFrame
         val useMetric = args[1] as Boolean
@@ -218,6 +235,7 @@ class DashboardViewModel @Inject constructor(
         val allKnown = args[5] as List<ObdSensor>
         val linkMetrics = (args[6] as? LinkMetrics) ?: LinkMetrics()
         val overlay = args[7] as LocalTelemetryOverlay
+        val isVirtual = (args[8] as? Boolean) ?: false
 
         val displayFrame = overlay.frozenFrame ?: liveFrame
         val speedKmh = displayFrame?.sensors?.get(ObdConstants.PID_VEHICLE_SPEED)
@@ -242,7 +260,8 @@ class DashboardViewModel @Inject constructor(
             geoFix = overlay.geoFix,
             motion = overlay.motion,
             estimatedGear = gear,
-            trackSession = overlay.trackSession
+            trackSession = overlay.trackSession,
+            isVirtualSession = isVirtual
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(ObdConstants.STOP_TIMEOUT_MS), DashboardState())
 
@@ -255,8 +274,9 @@ class DashboardViewModel @Inject constructor(
 
     fun scanSensors(forceRescan: Boolean = false) {
         viewModelScope.launch {
+            val isVirtual = isVirtualActive()
             val activeCar = carRepository.getActiveCar().firstOrNull()
-            if (!forceRescan) {
+            if (!forceRescan && !isVirtual) {
                 val cachedPids = userPreferencesRepository.getSupportedPids(activeCar?.id).firstOrNull()
                 if (!cachedPids.isNullOrEmpty()) {
                     val allKnown = sensorRepository.getSensors().firstOrNull() ?: emptyList()
@@ -267,7 +287,7 @@ class DashboardViewModel @Inject constructor(
 
             val discovered = bleDataSource.getSupportedSensors()
             _supportedSensors.value = discovered
-            if (discovered.isNotEmpty()) {
+            if (discovered.isNotEmpty() && !isVirtual) {
                 val pidSet = discovered.map { it.pid }.toSet()
                 userPreferencesRepository.setSupportedPids(activeCar?.id, pidSet)
             }

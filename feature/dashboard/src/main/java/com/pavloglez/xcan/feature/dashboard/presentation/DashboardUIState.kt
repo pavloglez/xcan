@@ -35,7 +35,8 @@ data class DashboardUIState(
     val geoFix: GeoFix? = null,
     val motion: MotionReading? = null,
     val estimatedGear: String = "--",
-    val trackSession: TrackSessionState = TrackSessionState()
+    val trackSession: TrackSessionState = TrackSessionState(),
+    val isVirtualSession: Boolean = false
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED
     val isConnecting: Boolean get() = connectionStatus == ConnectionStatus.CONNECTING

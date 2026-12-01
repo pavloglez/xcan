@@ -3,8 +3,8 @@ package com.pavloglez.xcan.core.data.di
 import com.pavloglez.xcan.core.data.CanBusRepository
 import com.pavloglez.xcan.core.data.repository.CanBusRepositoryImpl
 import com.pavloglez.xcan.core.data.repository.SensorRepositoryImpl
-import com.pavloglez.xcan.core.data.telemetry.AndroidLocationSource
-import com.pavloglez.xcan.core.data.telemetry.AndroidMotionSource
+import com.pavloglez.xcan.core.data.telemetry.VirtualAwareLocationSource
+import com.pavloglez.xcan.core.data.telemetry.VirtualAwareMotionSource
 import com.pavloglez.xcan.core.model.LocationTelemetrySource
 import com.pavloglez.xcan.core.model.MotionSensorSource
 import com.pavloglez.xcan.core.model.SensorRepository
@@ -33,12 +33,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindLocationTelemetrySource(
-        impl: AndroidLocationSource
+        impl: VirtualAwareLocationSource
     ): LocationTelemetrySource
 
     @Binds
     @Singleton
     abstract fun bindMotionSensorSource(
-        impl: AndroidMotionSource
+        impl: VirtualAwareMotionSource
     ): MotionSensorSource
 }

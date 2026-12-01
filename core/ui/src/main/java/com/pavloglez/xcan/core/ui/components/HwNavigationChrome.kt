@@ -82,26 +82,28 @@ fun HwTopBar(
     isConnected: Boolean,
     isRecording: Boolean,
     modifier: Modifier = Modifier,
+    isVirtualSession: Boolean = false,
     protocolShort: String? = null,
     supplyVoltage: Float? = null,
     onCarSwitchClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null
 ) {
     val reducedMotion = rememberReducedMotion()
-    val beaconAlpha = if (isRecording && !reducedMotion) {
-        val infinite = rememberInfiniteTransition(label = "recBeacon")
-        val a by infinite.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(XCanTokens.BeaconPulseDuration),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "recBeaconAlpha"
-        )
-        a
-    } else {
-        1f
+    val beaconAlpha = when {
+        (isRecording || isVirtualSession) && !reducedMotion -> {
+            val infinite = rememberInfiniteTransition(label = "statusBeacon")
+            val a by infinite.animateFloat(
+                initialValue = 1f,
+                targetValue = 0.3f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(XCanTokens.BeaconPulseDuration),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "statusBeaconAlpha"
+            )
+            a
+        }
+        else -> 1f
     }
 
     Column(
@@ -129,15 +131,24 @@ fun HwTopBar(
                         .background(
                             when {
                                 isRecording -> Vermilion
+                                isConnected && isVirtualSession -> Amber
                                 isConnected -> RacingGreen
                                 else -> SubGridText
                             }
                         )
                 )
                 Text(
-                    text = if (isRecording) "[REC] EP-02 · XCAN-01" else "[STBY] EP-02 · XCAN-01",
+                    text = when {
+                        isRecording -> "[REC] EP-02 · XCAN-01"
+                        isConnected && isVirtualSession -> "[SIM] EP-02 · XCAN-01"
+                        else -> "[STBY] EP-02 · XCAN-01"
+                    },
                     style = TelemetryType.LabelSm,
-                    color = if (isRecording) Vermilion else ChalkSecondary
+                    color = when {
+                        isRecording -> Vermilion
+                        isConnected && isVirtualSession -> Amber
+                        else -> ChalkSecondary
+                    }
                 )
                 Text(
                     text = "[+] ${(protocolShort ?: if (isConnected) "500K CAN" else "OFFLINE").uppercase()}",
@@ -265,9 +276,17 @@ fun HwTopBar(
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (isConnected) "[ 0x7DF ]" else "[ NO LINK ]",
+                text = when {
+                    isConnected && isVirtualSession -> "[ SIM 0x7DF ]"
+                    isConnected -> "[ 0x7DF ]"
+                    else -> "[ NO LINK ]"
+                },
                 style = TelemetryType.LabelSm,
-                color = if (isConnected) PrimaryPeach else SubGridText
+                color = when {
+                    isConnected && isVirtualSession -> Amber
+                    isConnected -> PrimaryPeach
+                    else -> SubGridText
+                }
             )
         }
 

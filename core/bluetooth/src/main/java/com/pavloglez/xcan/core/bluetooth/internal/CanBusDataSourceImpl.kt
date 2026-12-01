@@ -32,6 +32,7 @@ class CanBusDataSourceImpl @Inject constructor(
 ) : CanBusDataSource {
 
     override val adapterCapabilities: StateFlow<AdapterCapabilities?> = transport.adapterCapabilities
+    override val isVirtualSession: StateFlow<Boolean> = transport.isVirtual
     override val frames: Flow<CanFrame> = monitorSession.frames
     override val didReadings: Flow<UdsDidReading> = monitorSession.didReadings
     override val warnings: Flow<MonitorWarning> = monitorSession.warnings

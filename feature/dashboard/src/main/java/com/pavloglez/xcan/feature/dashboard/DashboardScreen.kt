@@ -29,7 +29,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -63,9 +67,11 @@ import com.pavloglez.xcan.core.ui.components.ChassisVehicleSheet
 import com.pavloglez.xcan.core.ui.components.HwToastBanner
 import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.TactileKey
+import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
 import com.pavloglez.xcan.core.ui.components.WireframeSpeedDial
 import com.pavloglez.xcan.core.ui.components.bounceClick
 import com.pavloglez.xcan.core.ui.components.rememberReducedMotion
+import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
 import com.pavloglez.xcan.core.ui.theme.ChassisSurface
@@ -149,11 +155,13 @@ fun DashboardRoute(
             geoFix = dashboardState.geoFix,
             motion = dashboardState.motion,
             estimatedGear = dashboardState.estimatedGear,
-            trackSession = dashboardState.trackSession
+            trackSession = dashboardState.trackSession,
+            isVirtualSession = connectionState.isVirtualSession || dashboardState.isVirtualSession
         )
     }
 
     var showDeviceScanDialog by remember { mutableStateOf(false) }
+    var hasBlePermissionState by remember { mutableStateOf(hasBlePermissions(context)) }
     var garageSheetPurpose by remember { mutableStateOf<GarageSheetPurpose?>(null) }
     var showLogsDialog by remember { mutableStateOf(false) }
     var showConfigSheet by remember { mutableStateOf(false) }
@@ -176,11 +184,18 @@ fun DashboardRoute(
     }
 
     val permissionBluetoothRequiredStr = stringResource(R.string.permission_bluetooth_required)
+    val virtualLoggingDisabledStr = stringResource(R.string.toast_virtual_logging_disabled)
     val blePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val granted = result[Manifest.permission.BLUETOOTH_SCAN] == true &&
-            result[Manifest.permission.BLUETOOTH_CONNECT] == true
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            result[Manifest.permission.BLUETOOTH_SCAN] == true &&
+                result[Manifest.permission.BLUETOOTH_CONNECT] == true
+        } else {
+            result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        }
+        hasBlePermissionState = granted
         if (granted) {
             showDeviceScanDialog = true
             connectionViewModel.startScanning()
@@ -203,13 +218,11 @@ fun DashboardRoute(
         DashboardScreen(
             state = state,
             onConnect = {
-                val hasBle = ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+                val hasBle = hasBlePermissions(context)
+                hasBlePermissionState = hasBle
+                showDeviceScanDialog = true
                 if (hasBle) {
-                    showDeviceScanDialog = true
                     connectionViewModel.startScanning()
-                } else {
-                    blePermissionLauncher.launch(blePermissions.toTypedArray())
                 }
             },
             onDisconnect = { connectionViewModel.disconnect() },
@@ -217,13 +230,17 @@ fun DashboardRoute(
             onShowLogs = { showLogsDialog = true },
             onShowConfig = { showConfigSheet = true },
             onStartLog = {
-                val car = state.activeCar
-                if (car != null) {
-                    loggingViewModel.startLogging(car.id, car.name)
-                } else if (state.cars.isNotEmpty()) {
-                    garageSheetPurpose = GarageSheetPurpose.SELECT_FOR_LOGGING
+                if (state.isVirtualSession) {
+                    bannerMessage = virtualLoggingDisabledStr
                 } else {
-                    garageSheetPurpose = GarageSheetPurpose.ADD_NEW
+                    val car = state.activeCar
+                    if (car != null) {
+                        loggingViewModel.startLogging(car.id, car.name)
+                    } else if (state.cars.isNotEmpty()) {
+                        garageSheetPurpose = GarageSheetPurpose.SELECT_FOR_LOGGING
+                    } else {
+                        garageSheetPurpose = GarageSheetPurpose.ADD_NEW
+                    }
                 }
             },
             onPauseLog = { loggingViewModel.pauseLogging() },
@@ -257,8 +274,16 @@ fun DashboardRoute(
         BleScannerDialog(
             devices = state.discoveredDevices,
             isScanning = state.isScanning,
+            hasBlePermission = hasBlePermissionState,
+            onRequestBlePermission = {
+                blePermissionLauncher.launch(blePermissions.toTypedArray())
+            },
             onDeviceClick = { mac ->
                 connectionViewModel.connect(mac)
+                showDeviceScanDialog = false
+            },
+            onVirtualConnect = {
+                connectionViewModel.connectVirtual()
                 showDeviceScanDialog = false
             },
             onDismiss = {
@@ -452,23 +477,59 @@ fun TelemetryDial(
     }
 }
 
+private fun hasBlePermissions(context: android.content.Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+}
+
 @Composable
-private fun BleScannerDialog(
+internal fun BleScannerDialog(
     devices: List<ScannedDevice>,
     isScanning: Boolean,
     onDeviceClick: (String) -> Unit,
-    onDismiss: () -> Unit
+    onVirtualConnect: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    hasBlePermission: Boolean = true,
+    onRequestBlePermission: () -> Unit = {}
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
+        ChassisPanel(showCrosshairs = true, modifier = modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ModuleHeader(
                     indexTag = "[BLE]",
                     title = "OBD-II ADAPTER SCAN",
-                    trailingText = if (isScanning) "SCANNING..." else "IDLE",
-                    trailingColor = if (isScanning) RacingGreen else SubGridText
+                    trailingText = when {
+                        !hasBlePermission -> "PERM REQ"
+                        isScanning -> "SCANNING..."
+                        else -> "IDLE"
+                    },
+                    trailingColor = when {
+                        !hasBlePermission -> Amber
+                        isScanning -> RacingGreen
+                        else -> SubGridText
+                    }
                 )
-                if (devices.isEmpty()) {
+                if (!hasBlePermission) {
+                    Text(
+                        text = stringResource(R.string.msg_ble_permission_needed_for_physical),
+                        style = TelemetryType.BodySm,
+                        color = SubGridText
+                    )
+                    TactileKey(
+                        label = stringResource(R.string.btn_enable_ble_scan),
+                        icon = Icons.Filled.Bluetooth,
+                        compact = true,
+                        testTag = "btn_enable_ble_scan",
+                        onClick = onRequestBlePermission,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else if (devices.isEmpty()) {
                     Text(
                         text = "SEARCHING FOR ELM327 / STN / VLINKER TRANSPONDERS...",
                         style = TelemetryType.BodySm,
@@ -476,7 +537,7 @@ private fun BleScannerDialog(
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = 260.dp),
+                        modifier = Modifier.heightIn(max = 220.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(devices, key = { it.macAddress }) { device ->
@@ -503,6 +564,29 @@ private fun BleScannerDialog(
                         }
                     }
                 }
+
+                HorizontalDivider(color = GridGray, thickness = XCanTokens.BorderHairline)
+
+                ModuleHeader(
+                    indexTag = "[SIM]",
+                    title = "VIRTUAL DEMO ADAPTER",
+                    trailingText = "OFFLINE READY",
+                    trailingColor = Amber
+                )
+                Text(
+                    text = stringResource(R.string.subtitle_virtual_adapter),
+                    style = TelemetryType.LabelSm,
+                    color = SubGridText
+                )
+                TactileKey(
+                    label = stringResource(R.string.btn_connect_virtual_adapter),
+                    icon = Icons.Filled.Memory,
+                    variant = TactileKeyVariant.AMBER,
+                    testTag = "btn_connect_virtual_adapter",
+                    onClick = onVirtualConnect,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 TactileKey(
                     label = "CLOSE SCANNER",
                     onClick = onDismiss,
