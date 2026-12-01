@@ -52,9 +52,10 @@ High-density, tactile, retro-futuristic automotive telemetry instrument inspired
 ## Core `:core:ui` Hardware Kit
 
 - `ChassisPanel`: Machined dark or Chalk-inverted module container with optional `+` corner registration crosshairs and 45° `ChamferShape`.
-- `ModuleHeader`: Indexed hardware header (`[01] 回転数 // ENGINE RPM` + right-aligned specification tag).
-- `GhostReadout`: Tabular readout layered above `8888` ghost LCD backplates.
-- `SegmentedMeter` & `VerticalSegmentedLadder`: Discrete LED strips with Chalk → Amber (`#FFB800`) → Vermilion (`#FF4400`) threshold zones.
-- `TactileKey`: Mechanical pushbutton with `3dp` bottom rim, `110ms` `EaseOut` `2dp` vertical depression, and haptic tick.
-- `OscilloscopeTrace` & `WireframeSpeedDial`: Custom `Canvas` dot-matrix waveform scope (with interactive scrub cursor) and calibrated circular speed dial.
-- `HwTopBar` & `HwBottomNav`: Persistent two-tier telemetry status header and 4-slot boxed navigation bar (`[01] DASH · [02] LOGS · [03] DTC · [04] CONF`).
+- `ModuleHeader`: Indexed hardware header (`[01] ENGINE RPM` + right-aligned specification tag).
+- `GhostReadout`: Tabular readout layered above `8888` ghost LCD backplates (TalkBack-friendly).
+- `SegmentedMeter` & `VerticalSegmentedLadder`: Discrete LED strips with Chalk → Amber (`#FFB800`) → Vermilion (`#FF4400`) threshold zones and `ProgressBarRangeInfo` semantics.
+- `TactileKey` & `TactileHoldKey`: Mechanical pushbuttons with `3dp` bottom rim, velocity-continuous `XCanSprings.keyPress` depression, `48dp` minimum hit bounds, same-frame `XCanHaptics`, and `1.2s` press-and-hold destructive safeguard.
+- `OscilloscopeTrace` & `WireframeSpeedDial`: Custom `Canvas` dot-matrix waveform scope (with 1:1 direct-manipulation scrub, momentum projection, and edge rubber-banding) and spring-interpolated circular speed dial.
+- `HwToastBanner` & `ChassisVehicleSheet`: Zero-Glass status/5s-undo banner and unified vehicle garage sheet.
+- `HwTopBar` & `HwBottomNav`: Persistent two-tier telemetry status header (`48dp` cockpit hit targets) and 4-slot boxed navigation bar (`[01] DASH · [02] LOGS · [03] DTC · [04] CONF`) with spring-sliding indicator.

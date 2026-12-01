@@ -2,7 +2,6 @@ package com.pavloglez.xcan.feature.dashboard.ui
 
 import android.view.OrientationEventListener
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -13,7 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.pavloglez.xcan.core.ui.theme.XCanEasing
+import com.pavloglez.xcan.core.ui.components.rememberReducedMotion
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 
 /**
  * Calculates the shortest-path target angle so rotations between adjacent
@@ -29,12 +29,6 @@ internal fun calculateShortestTargetAngle(currentAngle: Float, targetQuadrantDeg
 /**
  * Maps raw accelerometer orientation (0..359 degrees) to the dial counter-rotation
  * angle needed to keep dials upright relative to gravity.
- *
- * Orientation sensor convention:
- * - 0°: Normal portrait -> dial rotation 0°
- * - 90°: Left side up (landscape right tilt) -> dial counter-rotation -90°
- * - 180°: Upside down -> dial counter-rotation 180°
- * - 270°: Right side up (landscape left tilt) -> dial counter-rotation 90°
  */
 internal fun mapOrientationToDialAngle(orientationDegrees: Int): Float = when (orientationDegrees) {
     in 45..134 -> -90f
@@ -44,13 +38,14 @@ internal fun mapOrientationToDialAngle(orientationDegrees: Int): Float = when (o
 }
 
 /**
- * Observes device orientation via accelerometer and returns an animated rotation
- * angle (in degrees) to keep dashboard dials upright in the vehicle.
+ * Observes device orientation via accelerometer and returns a velocity-continuous spring
+ * rotation angle (damping = 0.80, response = 0.40s) to keep dashboard dials upright.
  */
 @Composable
 fun rememberDialRotation(): State<Float> {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val reducedMotion = rememberReducedMotion()
 
     val targetDegrees = remember { mutableFloatStateOf(0f) }
     val animatableRotation = remember { Animatable(0f) }
@@ -87,15 +82,19 @@ fun rememberDialRotation(): State<Float> {
         }
     }
 
-    LaunchedEffect(targetDegrees.floatValue) {
+    LaunchedEffect(targetDegrees.floatValue, reducedMotion) {
         val target = calculateShortestTargetAngle(
             currentAngle = animatableRotation.value,
             targetQuadrantDegrees = targetDegrees.floatValue
         )
-        animatableRotation.animateTo(
-            targetValue = target,
-            animationSpec = tween(durationMillis = 350, easing = XCanEasing.EaseOut)
-        )
+        if (reducedMotion) {
+            animatableRotation.snapTo(target)
+        } else {
+            animatableRotation.animateTo(
+                targetValue = target,
+                animationSpec = XCanSprings.dialRotation()
+            )
+        }
     }
 
     return animatableRotation.asState()

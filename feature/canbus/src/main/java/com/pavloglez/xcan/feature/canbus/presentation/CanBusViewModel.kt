@@ -7,6 +7,7 @@ import com.pavloglez.xcan.core.can.CanIdAggregator
 import com.pavloglez.xcan.core.data.CanBusRepository
 import com.pavloglez.xcan.core.data.CanExportFormat
 import com.pavloglez.xcan.core.model.CanFilter
+import com.pavloglez.xcan.core.model.CanSessionSummary
 import com.pavloglez.xcan.core.model.DiscoveryEvent
 import com.pavloglez.xcan.core.model.DiscoveryOptions
 import com.pavloglez.xcan.core.model.DispatcherProvider
@@ -40,6 +41,8 @@ class CanBusViewModel @Inject constructor(
     private val aggregator = CanIdAggregator()
     private var discoveryJob: Job? = null
     private var tableTickerJob: Job? = null
+    private var pendingDeleteJob: Job? = null
+    private var allObservedSessions: List<CanSessionSummary> = emptyList()
 
     private val _state = MutableStateFlow(CanBusUiState())
     val state: StateFlow<CanBusUiState> = _state.asStateFlow()
@@ -134,7 +137,12 @@ class CanBusViewModel @Inject constructor(
         }
         viewModelScope.launch(dispatcherProvider.default) {
             canBusRepository.observeSessions().collect { sessions ->
-                _state.update { it.copy(savedSessions = sessions) }
+                allObservedSessions = sessions
+                _state.update { current ->
+                    current.copy(
+                        savedSessions = sessions.filterNot { it.id == current.pendingDeleteSessionId }
+                    )
+                }
             }
         }
         viewModelScope.launch(dispatcherProvider.default) {
@@ -202,9 +210,15 @@ class CanBusViewModel @Inject constructor(
                 )
             }
             CanBusIntent.SendTx -> sendTx()
-            is CanBusIntent.DeleteSession -> {
-                viewModelScope.launch(dispatcherProvider.io) {
-                    canBusRepository.deleteSession(intent.sessionId)
+            is CanBusIntent.DeleteSession -> scheduleSessionDelete(intent.sessionId)
+            CanBusIntent.UndoDeleteSession -> {
+                pendingDeleteJob?.cancel()
+                pendingDeleteJob = null
+                _state.update { current ->
+                    current.copy(
+                        pendingDeleteSessionId = null,
+                        savedSessions = allObservedSessions
+                    )
                 }
             }
             is CanBusIntent.RequestExport -> {
@@ -399,15 +413,40 @@ class CanBusViewModel @Inject constructor(
         return out
     }
 
+    private fun scheduleSessionDelete(sessionId: String) {
+        val previousPending = _state.value.pendingDeleteSessionId
+        pendingDeleteJob?.cancel()
+        if (previousPending != null && previousPending != sessionId) {
+            viewModelScope.launch(dispatcherProvider.io) {
+                canBusRepository.deleteSession(previousPending)
+            }
+        }
+        _state.update { current ->
+            current.copy(
+                pendingDeleteSessionId = sessionId,
+                savedSessions = allObservedSessions.filterNot { it.id == sessionId }
+            )
+        }
+        pendingDeleteJob = viewModelScope.launch(dispatcherProvider.default) {
+            delay(UNDO_DELETE_WINDOW_MS)
+            if (_state.value.pendingDeleteSessionId == sessionId) {
+                _state.update { it.copy(pendingDeleteSessionId = null) }
+                canBusRepository.deleteSession(sessionId)
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         discoveryJob?.cancel()
         tableTickerJob?.cancel()
+        pendingDeleteJob?.cancel()
         canBusRepository.stopMonitor()
         canBusRepository.disarmTransmitter()
     }
 
     companion object {
         private const val TABLE_SAMPLE_INTERVAL_MS = 100L // 10 Hz UI sampling
+        internal const val UNDO_DELETE_WINDOW_MS = 5_000L
     }
 }

@@ -319,7 +319,7 @@ fun CanCapturesContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(session.name.uppercase(), style = TelemetryType.HeadlineMd, color = Chalk)
                                 Text(
-                                    text = "${session.busProfile.shortName} // ${session.frameCount} FRAMES // ${session.uniqueIdCount} IDS",
+                                    text = "${session.busProfile.shortName} · ${session.frameCount} FRAMES · ${session.uniqueIdCount} IDS",
                                     style = TelemetryType.LabelSm,
                                     color = SubGridText
                                 )

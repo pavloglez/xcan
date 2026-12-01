@@ -6,6 +6,7 @@ import com.pavloglez.xcan.core.bluetooth.ConnectionStatus
 import com.pavloglez.xcan.core.data.CanBusRepository
 import com.pavloglez.xcan.core.data.CanExportFormat
 import com.pavloglez.xcan.core.model.CanBusProfile
+import com.pavloglez.xcan.core.model.CanSessionSummary
 import com.pavloglez.xcan.core.model.DiscoveryEvent
 import com.pavloglez.xcan.core.model.DispatcherProvider
 import com.pavloglez.xcan.core.model.EcuNode
@@ -21,6 +22,7 @@ import com.pavloglez.xcan.feature.canbus.presentation.CanBusIntent
 import com.pavloglez.xcan.feature.canbus.presentation.CanBusViewModel
 import com.pavloglez.xcan.feature.canbus.presentation.DiscoveryStatus
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -160,5 +163,37 @@ class CanBusViewModelTest {
             assertEquals("xcan_abcdef12.log", (eff as CanBusEffect.LaunchExportFilePicker).suggestedFileName)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `DeleteSession supports 5s UndoDeleteSession and commits after timeout`() = runTest {
+        val cap = CanSessionSummary(
+            id = "cap-1",
+            name = "Capture HS",
+            busProfile = CanBusProfile.HS_CAN_11_500,
+            startedAtMs = 1_000L,
+            endedAtMs = 5_000L,
+            frameCount = 420,
+            uniqueIdCount = 12,
+            gatewayStatus = GatewayStatus.UNKNOWN
+        )
+        every { repository.observeSessions() } returns MutableStateFlow(listOf(cap))
+
+        val vm = CanBusViewModel(bleDataSource, repository, TestDispatcherProvider(testDispatcher))
+        advanceUntilIdle()
+        assertEquals(1, vm.state.value.savedSessions.size)
+
+        vm.onIntent(CanBusIntent.DeleteSession("cap-1"))
+        assertEquals(0, vm.state.value.savedSessions.size)
+        assertEquals("cap-1", vm.state.value.pendingDeleteSessionId)
+
+        vm.onIntent(CanBusIntent.UndoDeleteSession)
+        assertEquals(1, vm.state.value.savedSessions.size)
+        coVerify(exactly = 0) { repository.deleteSession(any()) }
+
+        vm.onIntent(CanBusIntent.DeleteSession("cap-1"))
+        advanceTimeBy(5_001L)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { repository.deleteSession("cap-1") }
     }
 }

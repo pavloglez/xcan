@@ -1,52 +1,57 @@
 package com.pavloglez.xcan.core.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
-import com.pavloglez.xcan.core.ui.theme.XCanDuration
-import com.pavloglez.xcan.core.ui.theme.XCanEasing
+import androidx.compose.ui.semantics.Role
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 
 fun Modifier.bounceClick(
     enabled: Boolean = true,
+    role: Role? = null,
+    enforceMinTouchSize: Boolean = true,
     onClick: () -> Unit
 ): Modifier = composed {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotion()
+    val haptics = rememberXCanHaptics()
 
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    androidx.compose.runtime.LaunchedEffect(isPressed) {
-        if (isPressed) {
-            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+    var wasPressed by remember { mutableStateOf(false) }
+    SideEffect {
+        if (isPressed && !wasPressed && enabled) {
+            haptics.tick()
         }
+        wasPressed = isPressed
     }
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = tween(
-            durationMillis = XCanDuration.PressFeedback,
-            easing = XCanEasing.EaseOut
-        ),
-        label = "bounceClick"
+        targetValue = if (isPressed && !reducedMotion) 0.97f else 1f,
+        animationSpec = if (reducedMotion) snap() else XCanSprings.keyPress(),
+        label = "bounceClickScale"
     )
 
     val alpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.8f else 1f,
-        animationSpec = tween(
-            durationMillis = XCanDuration.PressFeedback,
-            easing = XCanEasing.EaseOut
-        ),
+        targetValue = if (isPressed) 0.85f else 1f,
+        animationSpec = XCanSprings.keyPress(),
         label = "bounceClickAlpha"
     )
 
     this
+        .let { if (enforceMinTouchSize) it.minimumInteractiveComponentSize() else it }
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
@@ -56,37 +61,35 @@ fun Modifier.bounceClick(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
             enabled = enabled,
+            role = role,
             onClick = onClick
         )
 }
 
 fun Modifier.pressBounce(
-    interactionSource: androidx.compose.foundation.interaction.InteractionSource
+    interactionSource: InteractionSource
 ): Modifier = composed {
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotion()
+    val haptics = rememberXCanHaptics()
 
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    androidx.compose.runtime.LaunchedEffect(isPressed) {
-        if (isPressed) {
-            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+    var wasPressed by remember { mutableStateOf(false) }
+    SideEffect {
+        if (isPressed && !wasPressed) {
+            haptics.tick()
         }
+        wasPressed = isPressed
     }
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = tween(
-            durationMillis = XCanDuration.PressFeedback,
-            easing = XCanEasing.EaseOut
-        ),
-        label = "pressBounce"
+        targetValue = if (isPressed && !reducedMotion) 0.97f else 1f,
+        animationSpec = if (reducedMotion) snap() else XCanSprings.keyPress(),
+        label = "pressBounceScale"
     )
 
     val alpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.8f else 1f,
-        animationSpec = tween(
-            durationMillis = XCanDuration.PressFeedback,
-            easing = XCanEasing.EaseOut
-        ),
+        targetValue = if (isPressed) 0.85f else 1f,
+        animationSpec = XCanSprings.keyPress(),
         label = "pressBounceAlpha"
     )
 

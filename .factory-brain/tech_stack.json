@@ -1,0 +1,30 @@
+{
+    "projectId": "carSync-8cc069bf",
+    "canonicalRepoPath": "/mnt/nvme-drive/lab/carSync",
+    "projectName": "carSync",
+    "language": "Kotlin 2.x",
+    "uiFramework": "Jetpack Compose (Material3)",
+    "architecturePattern": "Clean Architecture (Domain -> Presentation -> UI) + UDF StateFlow",
+    "localPersistence": "Room SQLite + Jetpack DataStore",
+    "dependencyInjection": "Dagger Hilt",
+    "asyncFramework": "Kotlin Coroutines & Flow (Dispatchers.IO for data)",
+    "testingStack": [
+        "JUnit5",
+        "MockK",
+        "Turbine",
+        "Konsist",
+        "Roborazzi"
+    ],
+    "boundaryInvariants": [
+        "Domain layer must NEVER import android.* or androidx.*",
+        "ViewModels must reside in ..presentation.. and only expose immutable StateFlow<UiState>",
+        "UI layer must never directly access Data/Repository implementations"
+    ],
+    "codingStandards": [
+        "Test Framework: JUnit4 (org.junit.Test)",
+        "Flow Testing: CashApp Turbine (flow.test { ... })",
+        "Mocking: MockK",
+        "UI State Naming: *ViewState"
+    ],
+    "standardsConflicts": []
+}

@@ -33,6 +33,7 @@ import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.StatusPill
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.components.bounceClick
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisHigh
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
@@ -108,7 +109,6 @@ fun ConfigScreen(
                     )
                     ModuleHeader(
                         indexTag = "[01]",
-                        jpLabel = "単位",
                         title = "MEASUREMENT TELEMETRY SCALE",
                         trailingText = if (state.useMetric) "ISO METRIC" else "US IMPERIAL",
                         trailingColor = Vermilion
@@ -119,7 +119,12 @@ fun ConfigScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .bounceClick(onClick = { onToggleMetric(!state.useMetric) })
+                                .padding(vertical = 4.dp)
+                        ) {
                             Text(
                                 text = stringResource(R.string.pref_use_metric_title),
                                 style = TelemetryType.HeadlineMd,
@@ -151,7 +156,6 @@ fun ConfigScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModuleHeader(
                         indexTag = "[02]",
-                        jpLabel = "通信",
                         title = "ISO 15765-4 PROTOCOL SELECT",
                         trailingText = state.overrideProtocol
                     )
@@ -206,7 +210,6 @@ fun ConfigScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModuleHeader(
                         indexTag = "[04]",
-                        jpLabel = "整備",
                         title = "VEHICLE SERVICE & BUS TOOLS"
                     )
                     TactileKey(

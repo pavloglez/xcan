@@ -1,11 +1,10 @@
 package com.pavloglez.xcan.feature.logging
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,17 +41,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavloglez.xcan.core.ui.components.ChassisPanel
 import com.pavloglez.xcan.core.ui.components.GhostReadout
+import com.pavloglez.xcan.core.ui.components.HwToastBanner
 import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.OscilloscopeTrace
 import com.pavloglez.xcan.core.ui.components.StatusPill
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.components.bounceClick
 import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisHigh
@@ -80,6 +84,7 @@ fun LogSessionDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var bannerMessage by remember { mutableStateOf<String?>(null) }
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -95,17 +100,36 @@ fun LogSessionDetailRoute(
         viewModel.effect.collect { effect ->
             when (effect) {
                 is LogDetailEffect.LaunchCsvExport -> csvLauncher.launch(effect.suggestedFileName)
-                is LogDetailEffect.ShowMessage -> Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is LogDetailEffect.ShowMessage -> bannerMessage = effect.message
             }
         }
     }
 
-    LogSessionDetailScreen(
-        state = state,
-        onExportCsv = { viewModel.requestCsvExport() }
-    )
+    LaunchedEffect(bannerMessage) {
+        if (bannerMessage != null) {
+            delay(3200L)
+            bannerMessage = null
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LogSessionDetailScreen(
+            state = state,
+            onExportCsv = { viewModel.requestCsvExport() }
+        )
+
+        HwToastBanner(
+            visible = bannerMessage != null,
+            message = bannerMessage.orEmpty(),
+            onDismiss = { bannerMessage = null },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = XCanTokens.ScreenMargin, vertical = 12.dp)
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LogSessionDetailScreen(
     state: LogSessionDetailState,
@@ -163,24 +187,24 @@ fun LogSessionDetailScreen(
         ) {
             // 1. SESSION METADATA HARDWARE HEADER
             item(key = "session_meta") {
-                val dateFmt = remember { SimpleDateFormat("MMM dd, yyyy // HH:mm:ss", Locale.US) }
+                val dateFmt = remember { SimpleDateFormat("MMM dd, yyyy · HH:mm:ss", Locale.US) }
                 val startStr = state.session?.startTimeMs?.let { dateFmt.format(Date(it)).uppercase() } ?: "TIMESTAMP UNKNOWN"
                 ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModuleHeader(
-                            indexTag = "[データ // LOG]",
+                            indexTag = "[LOG]",
                             title = state.session?.carLabel ?: "SESSION TELEMETRY",
                             trailingText = String.format(Locale.US, "%.1fHZ", state.effectiveHz)
                         )
                         Text(
-                            text = "SESSION #${state.session?.id?.take(6)?.uppercase() ?: "000"} // $startStr",
+                            text = "SESSION #${state.session?.id?.take(6)?.uppercase() ?: "000"} · $startStr",
                             style = TelemetryType.LabelSm,
                             color = SubGridText
                         )
                         Text(
                             text = String.format(
                                 Locale.US,
-                                "[%.1f SEC // %d SAMPLES CAPTURED]",
+                                "[%.1f SEC · %d SAMPLES CAPTURED]",
                                 state.durationSec,
                                 state.totalSamples
                             ),
@@ -227,47 +251,70 @@ fun LogSessionDetailScreen(
                     }
                 }
             } else {
-                // 2. INTERACTIVE TELEMETRY SCRUBHEAD & INSPECTOR
-                item(key = "scrubber") {
-                    ChassisPanel(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = String.format(Locale.US, "▶ INDEX T+%05.2fs", scrubFraction * state.durationSec),
-                                    style = TelemetryType.LabelMd,
-                                    color = Vermilion
-                                )
-                                Text(
-                                    text = String.format(Locale.US, "RATE: %.1fX", playbackRate),
-                                    style = TelemetryType.LabelSm,
-                                    color = SubGridText
+                // 2. PINNED STICKY TELEMETRY SCRUBHEAD & INSPECTOR
+                stickyHeader(key = "scrubber") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ChassisSurface)
+                    ) {
+                        ChassisPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "▶ INDEX T+%05.2fs", scrubFraction * state.durationSec),
+                                        style = TelemetryType.LabelMd,
+                                        color = Vermilion
+                                    )
+                                    Text(
+                                        text = String.format(Locale.US, "RATE: %.1fX · DRAG TRACE TO SCRUB", playbackRate),
+                                        style = TelemetryType.LabelSm,
+                                        color = SubGridText
+                                    )
+                                }
+                                Slider(
+                                    value = scrubFraction,
+                                    onValueChange = {
+                                        isPlaying = false
+                                        scrubFraction = it
+                                    },
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Vermilion,
+                                        activeTrackColor = Vermilion,
+                                        inactiveTrackColor = GridGray
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                            Slider(
-                                value = scrubFraction,
-                                onValueChange = {
-                                    isPlaying = false
-                                    scrubFraction = it
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Vermilion,
-                                    activeTrackColor = Vermilion,
-                                    inactiveTrackColor = GridGray
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            ChassisLowest.copy(alpha = 0.7f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
                     }
                 }
 
-                // 3. SENSOR WAVEFORM ARTICLES
+                // 3. SENSOR WAVEFORM ARTICLES (WITH DIRECT 1:1 WAVEFORM SCRUBBING)
                 items(visibleSeries, key = { it.pid }) { series ->
                     SensorWaveformArticle(
                         series = series,
-                        scrubFraction = scrubFraction
+                        scrubFraction = scrubFraction,
+                        onScrubChange = { nextFraction ->
+                            isPlaying = false
+                            scrubFraction = nextFraction
+                        }
                     )
                 }
 
@@ -277,7 +324,7 @@ fun LogSessionDetailScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             ModuleHeader(
                                 indexTag = "[CH SELECTOR]",
-                                title = "チャンネル // CHANNEL FILTER",
+                                title = "CHANNEL FILTER",
                                 trailingText = "FIFO OK",
                                 trailingColor = RacingGreen
                             )
@@ -356,7 +403,8 @@ fun LogSessionDetailScreen(
 @Composable
 private fun SensorWaveformArticle(
     series: SensorMetricSeries,
-    scrubFraction: Float
+    scrubFraction: Float,
+    onScrubChange: (Float) -> Unit
 ) {
     val values = remember(series.entries) { series.entries.map { it.value } }
     val cursorIdx = if (values.isEmpty()) 0 else ((values.size - 1) * scrubFraction).toInt().coerceIn(0, values.lastIndex)
@@ -393,7 +441,6 @@ private fun SensorWaveformArticle(
                 )
             }
 
-            // Retro Industrial MIN | AVG | MAX Strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -411,9 +458,12 @@ private fun SensorWaveformArticle(
             OscilloscopeTrace(
                 samples = values,
                 scrubFraction = scrubFraction,
+                onScrubChange = onScrubChange,
                 height = 116.dp,
                 topLeftOverlay = "+ ${String.format(Locale.US, "%.1f", series.maxValue)}",
-                bottomRightOverlay = "[CAL ${series.pid}]"
+                bottomRightOverlay = "[CAL ${series.pid}]",
+                semanticsDescription = "${series.displayName} waveform",
+                testTag = "trace_${series.pid}"
             )
         }
     }
@@ -423,7 +473,7 @@ private fun SensorWaveformArticle(
 private fun StatCell(
     label: String,
     value: String,
-    accent: androidx.compose.ui.graphics.Color = Chalk
+    accent: Color = Chalk
 ) {
     Column {
         Text(label, style = TelemetryType.LabelSm, color = SubGridText)
@@ -439,11 +489,15 @@ private fun ChannelChip(
 ) {
     Box(
         modifier = Modifier
+            .bounceClick(
+                role = Role.Tab,
+                onClick = onClick
+            )
             .clip(RoundedCornerShape(XCanTokens.CornerMicro))
             .background(if (selected) Vermilion else ChassisHigh)
             .border(XCanTokens.BorderHairline, if (selected) Vermilion else GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,

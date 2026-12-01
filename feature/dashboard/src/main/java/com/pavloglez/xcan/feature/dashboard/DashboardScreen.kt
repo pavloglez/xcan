@@ -3,12 +3,16 @@ package com.pavloglez.xcan.feature.dashboard
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -54,12 +58,15 @@ import com.pavloglez.xcan.core.model.CarProfile
 import com.pavloglez.xcan.core.model.TelemetryFrame
 import com.pavloglez.xcan.core.ui.R
 import com.pavloglez.xcan.core.ui.components.ChassisPanel
+import com.pavloglez.xcan.core.ui.components.ChassisVehicleItem
+import com.pavloglez.xcan.core.ui.components.ChassisVehicleSheet
+import com.pavloglez.xcan.core.ui.components.HwToastBanner
 import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.TactileKey
-import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
 import com.pavloglez.xcan.core.ui.components.WireframeSpeedDial
+import com.pavloglez.xcan.core.ui.components.bounceClick
+import com.pavloglez.xcan.core.ui.components.rememberReducedMotion
 import com.pavloglez.xcan.core.ui.theme.Chalk
-import com.pavloglez.xcan.core.ui.theme.ChassisHigh
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
 import com.pavloglez.xcan.core.ui.theme.ChassisSurface
 import com.pavloglez.xcan.core.ui.theme.GridGray
@@ -67,6 +74,7 @@ import com.pavloglez.xcan.core.ui.theme.RacingGreen
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
 import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 import com.pavloglez.xcan.core.ui.theme.XCanTheme
 import com.pavloglez.xcan.core.ui.theme.XCanTokens
 import com.pavloglez.xcan.feature.dashboard.presentation.CarProfileViewModel
@@ -75,10 +83,16 @@ import com.pavloglez.xcan.feature.dashboard.presentation.DashboardEffect
 import com.pavloglez.xcan.feature.dashboard.presentation.DashboardUIState
 import com.pavloglez.xcan.feature.dashboard.presentation.DashboardViewModel
 import com.pavloglez.xcan.feature.dashboard.presentation.LoggingViewModel
-import com.pavloglez.xcan.feature.dashboard.ui.CarPickerBottomSheet
 import com.pavloglez.xcan.feature.dashboard.ui.DashboardConfigBottomSheet
 import com.pavloglez.xcan.feature.dashboard.ui.StandardTelemetryContent
 import com.pavloglez.xcan.feature.dashboard.ui.TrackModeContent
+import kotlinx.coroutines.delay
+
+private enum class GarageSheetPurpose {
+    SELECT,
+    ADD_NEW,
+    SELECT_FOR_LOGGING
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,11 +108,20 @@ fun DashboardRoute(
     val carState by carProfileViewModel.state.collectAsStateWithLifecycle()
     val loggingViewState by loggingViewModel.state.collectAsStateWithLifecycle()
 
+    var bannerMessage by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(Unit) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                is DashboardEffect.ShowToast -> Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is DashboardEffect.ShowToast -> bannerMessage = effect.message
             }
+        }
+    }
+
+    LaunchedEffect(bannerMessage) {
+        if (bannerMessage != null) {
+            delay(3200L)
+            bannerMessage = null
         }
     }
 
@@ -131,14 +154,11 @@ fun DashboardRoute(
     }
 
     var showDeviceScanDialog by remember { mutableStateOf(false) }
-    var showCarSelectDialog by remember { mutableStateOf(false) }
-    var showAddCarDialog by remember { mutableStateOf(false) }
+    var garageSheetPurpose by remember { mutableStateOf<GarageSheetPurpose?>(null) }
     var showLogsDialog by remember { mutableStateOf(false) }
     var showConfigSheet by remember { mutableStateOf(false) }
-    var showCarPickerForLogging by remember { mutableStateOf(false) }
 
     val configSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val carPickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val blePermissions = remember {
         buildList {
@@ -165,7 +185,7 @@ fun DashboardRoute(
             showDeviceScanDialog = true
             connectionViewModel.startScanning()
         } else {
-            Toast.makeText(context, permissionBluetoothRequiredStr, Toast.LENGTH_SHORT).show()
+            bannerMessage = permissionBluetoothRequiredStr
         }
     }
 
@@ -179,48 +199,59 @@ fun DashboardRoute(
         }
     }
 
-    DashboardScreen(
-        state = state,
-        onConnect = {
-            val hasBle = ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-            if (hasBle) {
-                showDeviceScanDialog = true
-                connectionViewModel.startScanning()
-            } else {
-                blePermissionLauncher.launch(blePermissions.toTypedArray())
-            }
-        },
-        onDisconnect = { connectionViewModel.disconnect() },
-        onShowCarSelect = { showCarSelectDialog = true },
-        onShowLogs = { showLogsDialog = true },
-        onShowConfig = { showConfigSheet = true },
-        onStartLog = {
-            val car = state.activeCar
-            if (car != null) {
-                loggingViewModel.startLogging(car.id, car.name)
-            } else if (state.cars.isNotEmpty()) {
-                showCarPickerForLogging = true
-            } else {
-                showAddCarDialog = true
-            }
-        },
-        onPauseLog = { loggingViewModel.pauseLogging() },
-        onResumeLog = { loggingViewModel.resumeLogging() },
-        onStopLog = { loggingViewModel.stopLogging() },
-        onToggleTrackMode = { viewModel.toggleTrackMode() },
-        onToggleFreezeFrame = { viewModel.toggleFreezeFrame() },
-        onMarkLap = { viewModel.markLap() },
-        onPitIn = { viewModel.pitIn() },
-        onRequestLocation = {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
+    Box(modifier = Modifier.fillMaxSize()) {
+        DashboardScreen(
+            state = state,
+            onConnect = {
+                val hasBle = ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+                if (hasBle) {
+                    showDeviceScanDialog = true
+                    connectionViewModel.startScanning()
+                } else {
+                    blePermissionLauncher.launch(blePermissions.toTypedArray())
+                }
+            },
+            onDisconnect = { connectionViewModel.disconnect() },
+            onShowCarSelect = { garageSheetPurpose = GarageSheetPurpose.SELECT },
+            onShowLogs = { showLogsDialog = true },
+            onShowConfig = { showConfigSheet = true },
+            onStartLog = {
+                val car = state.activeCar
+                if (car != null) {
+                    loggingViewModel.startLogging(car.id, car.name)
+                } else if (state.cars.isNotEmpty()) {
+                    garageSheetPurpose = GarageSheetPurpose.SELECT_FOR_LOGGING
+                } else {
+                    garageSheetPurpose = GarageSheetPurpose.ADD_NEW
+                }
+            },
+            onPauseLog = { loggingViewModel.pauseLogging() },
+            onResumeLog = { loggingViewModel.resumeLogging() },
+            onStopLog = { loggingViewModel.stopLogging() },
+            onToggleTrackMode = { viewModel.toggleTrackMode() },
+            onToggleFreezeFrame = { viewModel.toggleFreezeFrame() },
+            onMarkLap = { viewModel.markLap() },
+            onPitIn = { viewModel.pitIn() },
+            onRequestLocation = {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
                 )
-            )
-        }
-    )
+            }
+        )
+
+        HwToastBanner(
+            visible = bannerMessage != null,
+            message = bannerMessage.orEmpty(),
+            onDismiss = { bannerMessage = null },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = XCanTokens.ScreenMargin, vertical = 12.dp)
+        )
+    }
 
     if (showDeviceScanDialog) {
         BleScannerDialog(
@@ -237,29 +268,42 @@ fun DashboardRoute(
         )
     }
 
-    if (showCarSelectDialog) {
-        CarSelectDialog(
-            cars = state.cars,
-            activeCarId = state.activeCar?.id,
-            onSelect = { id ->
-                carProfileViewModel.selectCar(id)
-                showCarSelectDialog = false
+    val activeSheetPurpose = garageSheetPurpose
+    if (activeSheetPurpose != null) {
+        val vehicleItems = remember(state.cars) {
+            state.cars.map { car ->
+                ChassisVehicleItem(
+                    id = car.id,
+                    name = car.name,
+                    year = car.year,
+                    make = car.make,
+                    model = car.model,
+                    odometerKm = car.odometerKm
+                )
+            }
+        }
+        val loggingSubtitle = if (activeSheetPurpose == GarageSheetPurpose.SELECT_FOR_LOGGING) {
+            stringResource(R.string.sheet_subtitle_select_vehicle_logging)
+        } else {
+            null
+        }
+        ChassisVehicleSheet(
+            vehicles = vehicleItems,
+            activeVehicleId = state.activeCar?.id,
+            subtitle = loggingSubtitle,
+            startInAddMode = activeSheetPurpose == GarageSheetPurpose.ADD_NEW,
+            onSelectVehicle = { selected ->
+                carProfileViewModel.selectCar(selected.id)
+                if (activeSheetPurpose == GarageSheetPurpose.SELECT_FOR_LOGGING) {
+                    loggingViewModel.startLogging(selected.id, selected.name)
+                }
+                garageSheetPurpose = null
             },
-            onOpenAdd = {
-                showCarSelectDialog = false
-                showAddCarDialog = true
-            },
-            onDismiss = { showCarSelectDialog = false }
-        )
-    }
-
-    if (showAddCarDialog) {
-        AddVehicleDialog(
-            onSave = { make, model, year ->
+            onAddVehicle = { make, model, year ->
                 carProfileViewModel.addCar(make, model, year)
-                showAddCarDialog = false
+                garageSheetPurpose = null
             },
-            onDismiss = { showAddCarDialog = false }
+            onDismiss = { garageSheetPurpose = null }
         )
     }
 
@@ -286,19 +330,6 @@ fun DashboardRoute(
             onDismiss = { showConfigSheet = false }
         )
     }
-
-    if (showCarPickerForLogging) {
-        CarPickerBottomSheet(
-            cars = state.cars,
-            sheetState = carPickerSheetState,
-            onCarSelected = { car ->
-                carProfileViewModel.selectCar(car.id)
-                loggingViewModel.startLogging(car.id, car.name)
-                showCarPickerForLogging = false
-            },
-            onDismiss = { showCarPickerForLogging = false }
-        )
-    }
 }
 
 @Composable
@@ -320,45 +351,72 @@ fun DashboardScreen(
     onPitIn: () -> Unit = {},
     onRequestLocation: () -> Unit = {}
 ) {
-    val scrollState = rememberScrollState()
+    val standardScrollState = rememberScrollState()
+    val trackScrollState = rememberScrollState()
+    val reducedMotion = rememberReducedMotion()
+
+    BackHandler(enabled = state.isTrackMode) {
+        onPitIn()
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(ChassisSurface)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(
-                    horizontal = XCanTokens.ScreenMargin,
-                    vertical = XCanTokens.SpaceMd
-                )
-        ) {
-            if (state.isTrackMode) {
-                TrackModeContent(
-                    state = state,
-                    onMarkLap = onMarkLap,
-                    onPitIn = onPitIn
-                )
+        AnimatedContent(
+            targetState = state.isTrackMode,
+            transitionSpec = {
+                val spec = if (reducedMotion) snap() else XCanSprings.defaultUi<Float>()
+                fadeIn(spec) togetherWith fadeOut(spec)
+            },
+            label = "dashboardTrackModeTransition"
+        ) { inTrackMode ->
+            if (inTrackMode) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(trackScrollState)
+                        .padding(
+                            horizontal = XCanTokens.ScreenMargin,
+                            vertical = XCanTokens.SpaceMd
+                        )
+                ) {
+                    TrackModeContent(
+                        state = state,
+                        onMarkLap = onMarkLap,
+                        onPitIn = onPitIn
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             } else {
-                StandardTelemetryContent(
-                    state = state,
-                    onConnect = onConnect,
-                    onDisconnect = onDisconnect,
-                    onShowCarSelect = onShowCarSelect,
-                    onShowLogs = onShowLogs,
-                    onShowConfig = onShowConfig,
-                    onStartLog = onStartLog,
-                    onPauseLog = onPauseLog,
-                    onResumeLog = onResumeLog,
-                    onStopLog = onStopLog,
-                    onToggleTrackMode = onToggleTrackMode,
-                    onToggleFreezeFrame = onToggleFreezeFrame,
-                    onRequestLocation = onRequestLocation
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(standardScrollState)
+                        .padding(
+                            horizontal = XCanTokens.ScreenMargin,
+                            vertical = XCanTokens.SpaceMd
+                        )
+                ) {
+                    StandardTelemetryContent(
+                        state = state,
+                        onConnect = onConnect,
+                        onDisconnect = onDisconnect,
+                        onShowCarSelect = onShowCarSelect,
+                        onShowLogs = onShowLogs,
+                        onShowConfig = onShowConfig,
+                        onStartLog = onStartLog,
+                        onPauseLog = onPauseLog,
+                        onResumeLog = onResumeLog,
+                        onStopLog = onStopLog,
+                        onToggleTrackMode = onToggleTrackMode,
+                        onToggleFreezeFrame = onToggleFreezeFrame,
+                        onRequestLocation = onRequestLocation
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -421,15 +479,18 @@ private fun BleScannerDialog(
                         modifier = Modifier.heightIn(max = 260.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        items(devices) { device ->
+                        items(devices, key = { it.macAddress }) { device ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(XCanTokens.CornerSmall))
                                     .background(ChassisLowest)
                                     .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerSmall))
-                                    .clickable { onDeviceClick(device.macAddress) }
-                                    .padding(10.dp),
+                                    .bounceClick(
+                                        role = Role.Button,
+                                        onClick = { onDeviceClick(device.macAddress) }
+                                    )
+                                    .padding(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -447,125 +508,6 @@ private fun BleScannerDialog(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CarSelectDialog(
-    cars: List<CarProfile>,
-    activeCarId: String?,
-    onSelect: (String) -> Unit,
-    onOpenAdd: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ModuleHeader(
-                    indexTag = "[GARAGE]",
-                    title = "VEHICLE PROFILES",
-                    trailingText = "${cars.size} SAVED"
-                )
-                if (cars.isEmpty()) {
-                    Text("NO VEHICLES REGISTERED.", style = TelemetryType.BodySm, color = SubGridText)
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 240.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(cars) { car ->
-                            val isSelected = car.id == activeCarId
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(XCanTokens.CornerSmall))
-                                    .background(if (isSelected) ChassisHigh else ChassisLowest)
-                                    .border(
-                                        XCanTokens.BorderHairline,
-                                        if (isSelected) Vermilion else GridGray,
-                                        RoundedCornerShape(XCanTokens.CornerSmall)
-                                    )
-                                    .clickable { onSelect(car.id) }
-                                    .padding(10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(car.name.uppercase(), style = TelemetryType.LabelLg, color = Chalk)
-                                if (isSelected) {
-                                    Text("[ACTIVE]", style = TelemetryType.LabelSm, color = Vermilion)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TactileKey(
-                        label = "ADD VEHICLE",
-                        variant = TactileKeyVariant.VERMILION,
-                        onClick = onOpenAdd,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TactileKey(
-                        label = "CLOSE",
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AddVehicleDialog(
-    onSave: (String, String, Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var year by remember { mutableStateOf("2020") }
-    var make by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("") }
-
-    Dialog(onDismissRequest = onDismiss) {
-        ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModuleHeader(indexTag = "[NEW]", title = "REGISTER CHASSIS")
-                OutlinedTextField(
-                    value = year,
-                    onValueChange = { year = it.filter(Char::isDigit).take(4) },
-                    label = { Text("YEAR", style = TelemetryType.LabelSm) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = make,
-                    onValueChange = { make = it },
-                    label = { Text("MAKE", style = TelemetryType.LabelSm) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = model,
-                    onValueChange = { model = it },
-                    label = { Text("MODEL", style = TelemetryType.LabelSm) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TactileKey(
-                        label = "SAVE",
-                        variant = TactileKeyVariant.VERMILION,
-                        enabled = make.isNotBlank() && model.isNotBlank() && year.toIntOrNull() != null,
-                        onClick = { onSave(make.trim(), model.trim(), year.toIntOrNull() ?: 2020) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    TactileKey(
-                        label = "CANCEL",
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
     }

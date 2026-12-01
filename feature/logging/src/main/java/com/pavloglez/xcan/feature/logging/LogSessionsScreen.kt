@@ -1,7 +1,11 @@
 package com.pavloglez.xcan.feature.logging
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,16 +30,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavloglez.xcan.core.model.LogSession
 import com.pavloglez.xcan.core.ui.R
 import com.pavloglez.xcan.core.ui.components.ChassisPanel
+import com.pavloglez.xcan.core.ui.components.HwToastBanner
 import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.StatusPill
+import com.pavloglez.xcan.core.ui.components.TactileHoldKey
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.components.bounceClick
+import com.pavloglez.xcan.core.ui.components.rememberReducedMotion
 import com.pavloglez.xcan.core.ui.components.staggerEnter
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
@@ -44,6 +53,7 @@ import com.pavloglez.xcan.core.ui.theme.RacingGreen
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
 import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 import com.pavloglez.xcan.core.ui.theme.XCanTokens
 import com.pavloglez.xcan.feature.logging.presentation.LogSessionsIntent
 import com.pavloglez.xcan.feature.logging.presentation.LogSessionsState
@@ -62,6 +72,7 @@ fun LogSessionsRoute(
         state = state,
         onSessionClick = onSessionClick,
         onDeleteSession = { viewModel.onIntent(LogSessionsIntent.DeleteSession(it)) },
+        onUndoDelete = { viewModel.onIntent(LogSessionsIntent.UndoDeleteSession) },
         onConfirmDeleteAll = { viewModel.onIntent(LogSessionsIntent.ConfirmDeleteAll) }
     )
 }
@@ -72,10 +83,12 @@ fun LogSessionsScreen(
     onSessionClick: (String) -> Unit,
     onDeleteSession: (LogSession) -> Unit,
     onConfirmDeleteAll: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUndoDelete: () -> Unit = {}
 ) {
     var confirmClearAll by remember { mutableStateOf(false) }
-    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy // HH:mm", Locale.US) }
+    val reducedMotion = rememberReducedMotion()
+    val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy · HH:mm", Locale.US) }
 
     Box(
         modifier = modifier
@@ -91,61 +104,67 @@ fun LogSessionsScreen(
             verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
         ) {
             item(key = "logs_header") {
-                ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModuleHeader(
-                            indexTag = "[ARCHIVE]",
-                            jpLabel = "記録",
-                            title = "TELEMETRY LOG REGISTRY",
-                            trailingText = "${state.sessions.size} SESSIONS"
-                        )
-                        if (state.sessions.isNotEmpty()) {
-                            TactileKey(
-                                label = "PURGE ALL SESSIONS",
-                                icon = Icons.Filled.DeleteForever,
-                                variant = TactileKeyVariant.VERMILION,
-                                compact = true,
-                                onClick = { confirmClearAll = true },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (confirmClearAll) {
-                item(key = "confirm_purge") {
-                    ChassisPanel(
-                        inverted = true,
-                        accentBorderColor = Vermilion,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                Column(verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)) {
+                    ChassisPanel(showCrosshairs = true, modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ModuleHeader(
-                                indexTag = "[!]",
-                                title = stringResource(R.string.dialog_title_delete_all_sessions),
-                                inverted = true
+                                indexTag = "[ARCHIVE]",
+                                title = "TELEMETRY LOG REGISTRY",
+                                trailingText = "${state.sessions.size} SESSIONS"
                             )
-                            Text(
-                                text = stringResource(R.string.dialog_message_delete_all_sessions),
-                                style = TelemetryType.BodySm,
-                                color = ChassisLowest
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (state.sessions.isNotEmpty()) {
                                 TactileKey(
-                                    label = "CANCEL",
-                                    onClick = { confirmClearAll = false },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TactileKey(
-                                    label = "CONFIRM PURGE",
+                                    label = "PURGE ALL SESSIONS",
+                                    icon = Icons.Filled.DeleteForever,
                                     variant = TactileKeyVariant.VERMILION,
-                                    onClick = {
-                                        confirmClearAll = false
-                                        onConfirmDeleteAll()
-                                    },
-                                    modifier = Modifier.weight(1f)
+                                    compact = true,
+                                    testTag = "btn_purge_all_sessions",
+                                    onClick = { confirmClearAll = true },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = confirmClearAll,
+                        enter = if (reducedMotion) fadeIn() else expandVertically(XCanSprings.defaultUi()) + fadeIn(XCanSprings.defaultUi()),
+                        exit = if (reducedMotion) fadeOut() else shrinkVertically(XCanSprings.defaultUi()) + fadeOut()
+                    ) {
+                        ChassisPanel(
+                            inverted = true,
+                            accentBorderColor = Vermilion,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ModuleHeader(
+                                    indexTag = "[!]",
+                                    title = stringResource(R.string.dialog_title_delete_all_sessions),
+                                    inverted = true
+                                )
+                                Text(
+                                    text = stringResource(R.string.dialog_message_delete_all_sessions),
+                                    style = TelemetryType.BodySm,
+                                    color = ChassisLowest
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TactileKey(
+                                        label = "CANCEL",
+                                        onClick = { confirmClearAll = false },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TactileHoldKey(
+                                        label = "HOLD TO PURGE",
+                                        holdLabel = "PURGING...",
+                                        variant = TactileKeyVariant.VERMILION,
+                                        testTag = "btn_confirm_purge_sessions",
+                                        onHoldComplete = {
+                                            confirmClearAll = false
+                                            onConfirmDeleteAll()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -172,7 +191,10 @@ fun LogSessionsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .staggerEnter(idx)
-                            .clickable { onSessionClick(session.id) }
+                            .bounceClick(
+                                role = Role.Button,
+                                onClick = { onSessionClick(session.id) }
+                            )
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -216,6 +238,7 @@ fun LogSessionsScreen(
                                 label = "DEL",
                                 icon = Icons.Filled.Delete,
                                 compact = true,
+                                testTag = "btn_delete_session_${session.id}",
                                 onClick = { onDeleteSession(session) }
                             )
                         }
@@ -223,7 +246,18 @@ fun LogSessionsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item { Spacer(modifier = Modifier.height(64.dp)) }
         }
+
+        val pending = state.pendingDeleteSession
+        HwToastBanner(
+            visible = pending != null,
+            message = pending?.let { "SESSION REMOVED · ${it.carLabel.uppercase()}" }.orEmpty(),
+            actionLabel = "UNDO",
+            onAction = onUndoDelete,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = XCanTokens.ScreenMargin, vertical = 12.dp)
+        )
     }
 }

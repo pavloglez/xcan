@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>XCan — Real-Time OBD-II Cockpit</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #0b0d11;
+        color: #ffffff;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .clip {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+      }
+
+      /* Background Grid & Cockpit Aura */
+      .bg-grid {
+        position: absolute;
+        inset: 0;
+        background-image: 
+          radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.08) 0%, rgba(11, 13, 17, 0) 70%),
+          linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 100% 100%, 60px 60px, 60px 60px;
+        z-index: 1;
+      }
+
+      .glow-spot {
+        position: absolute;
+        width: 600px;
+        height: 600px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(0, 229, 255, 0.15) 0%, rgba(0, 229, 255, 0) 70%);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      /* Stage Layout */
+      .stage-container {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 80px 120px;
+        z-index: 5;
+      }
+
+      /* Left Content Area */
+      .left-content {
+        width: 780px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        z-index: 10;
+      }
+
+      /* Right Content Area (Phone Stand) */
+      .right-content {
+        width: 700px;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10;
+        position: relative;
+      }
+
+      /* Typography */
+      .brand-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 16px;
+        border-radius: 9999px;
+        background: rgba(0, 229, 255, 0.12);
+        border: 1px solid rgba(0, 229, 255, 0.4);
+        color: #00e5ff;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        width: fit-content;
+        margin-bottom: 24px;
+      }
+
+      .pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #00ff88;
+        box-shadow: 0 0 10px #00ff88;
+      }
+
+      .hero-title {
+        font-size: 68px;
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        margin-bottom: 20px;
+        color: #ffffff;
+      }
+
+      .hero-title .highlight {
+        color: #00e5ff;
+        text-shadow: 0 0 30px rgba(0, 229, 255, 0.4);
+      }
+
+      .hero-title .highlight-green {
+        color: #00ff88;
+        text-shadow: 0 0 30px rgba(0, 255, 136, 0.4);
+      }
+
+      .hero-subtitle {
+        font-size: 24px;
+        line-height: 1.5;
+        color: #d1d5db;
+        margin-bottom: 36px;
+        font-weight: 400;
+      }
+
+      /* Callout Cards & Badges */
+      .callout-card {
+        background: rgba(26, 29, 36, 0.85);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 20px;
+        padding: 24px 28px;
+        margin-bottom: 16px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .callout-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        font-weight: 700;
+      }
+
+      .icon-cyan {
+        background: rgba(0, 229, 255, 0.15);
+        color: #00e5ff;
+        border: 1px solid rgba(0, 229, 255, 0.3);
+      }
+
+      .icon-green {
+        background: rgba(0, 255, 136, 0.15);
+        color: #00ff88;
+        border: 1px solid rgba(0, 255, 136, 0.3);
+      }
+
+      .callout-text h3 {
+        font-size: 20px;
+        font-weight: 700;
+        color: #ffffff;
+        margin-bottom: 4px;
+      }
+
+      .callout-text p {
+        font-size: 15px;
+        color: #9ca3af;
+        line-height: 1.4;
+      }
+
+      /* Technical Pill Row */
+      .pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 8px;
+      }
+
+      .tech-pill {
+        padding: 8px 18px;
+        border-radius: 10px;
+        background: #171a21;
+        border: 1px solid #2a2e39;
+        color: #e5e7eb;
+        font-size: 14px;
+        font-family: monospace;
+        font-weight: 600;
+      }
+
+      /* Phone Mockup Frame */
+      .phone-frame {
+        width: 410px;
+        height: 870px;
+        border-radius: 48px;
+        border: 5px solid #282c35;
+        background: #000000;
+        box-shadow: 
+          0 0 0 1px rgba(255, 255, 255, 0.15),
+          0 25px 60px rgba(0, 0, 0, 0.8),
+          0 0 60px rgba(0, 229, 255, 0.2);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .phone-notch {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100px;
+        height: 24px;
+        border-radius: 12px;
+        background: #000000;
+        z-index: 30;
+        box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+      }
+
+      .screen-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 10;
+      }
+
+      /* Floating Metric Overlays */
+      .floating-badge {
+        position: absolute;
+        background: rgba(22, 25, 32, 0.95);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(0, 229, 255, 0.35);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 229, 255, 0.2);
+        border-radius: 16px;
+        padding: 14px 20px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        z-index: 25;
+      }
+
+      .floating-badge .val {
+        font-family: monospace;
+        font-size: 22px;
+        font-weight: 800;
+        color: #00e5ff;
+      }
+
+      .floating-badge .lbl {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #d1d5db;
+        font-weight: 600;
+      }
+
+      /* Outro Final View */
+      .outro-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        z-index: 50;
+      }
+
+      .outro-badge {
+        width: 88px;
+        height: 88px;
+        border-radius: 24px;
+        background: linear-gradient(135deg, #00e5ff 0%, #0077ff 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 40px;
+        font-weight: 900;
+        color: #0a0c10;
+        box-shadow: 0 0 50px rgba(0, 229, 255, 0.5);
+        margin-bottom: 28px;
+      }
+
+      .outro-title {
+        font-size: 76px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: #ffffff;
+        margin-bottom: 16px;
+      }
+
+      .outro-sub {
+        font-size: 26px;
+        color: #00e5ff;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        margin-bottom: 32px;
+      }
+
+      .outro-tagline {
+        font-size: 22px;
+        color: #9ca3af;
+        max-width: 800px;
+        line-height: 1.6;
+        margin-bottom: 40px;
+      }
+
+      .scan-line {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, transparent, #00e5ff, transparent);
+        box-shadow: 0 0 15px #00e5ff;
+        z-index: 25;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Root Composition -->
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="19"
+      data-width="1920"
+      data-height="1080"
+      style="position: relative; width: 1920px; height: 1080px; overflow: hidden;"
+    >
+      <!-- Background Grid & Glow Elements -->
+      <div class="bg-grid"></div>
+      <div id="glow1" class="glow-spot" style="top: -100px; left: -100px;"></div>
+      <div id="glow2" class="glow-spot" style="bottom: -150px; right: 100px; background: radial-gradient(circle, rgba(0, 255, 136, 0.12) 0%, rgba(0, 255, 136, 0) 70%);"></div>
+
+      <!-- Audio Track & SFX -->
+      <audio
+        id="bgm"
+        src="./assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3"
+        data-start="0"
+        data-duration="19"
+        data-volume="0.65"
+        data-fade-in="0.2"
+        data-fade-out="1.0"
+      ></audio>
+      <audio
+        id="sfx-ignition"
+        src="./assets/sfx/impactMetal_heavy_000.ogg"
+        data-start="0.1"
+        data-duration="0.17"
+        data-volume="0.5"
+      ></audio>
+      <audio
+        id="sfx-b1"
+        src="./assets/sfx/click1.ogg"
+        data-start="4.39"
+        data-duration="0.09"
+        data-volume="0.4"
+      ></audio>
+      <audio
+        id="sfx-b2"
+        src="./assets/sfx/click2.ogg"
+        data-start="6.00"
+        data-duration="0.06"
+        data-volume="0.4"
+      ></audio>
+      <audio
+        id="sfx-b3"
+        src="./assets/sfx/click3.ogg"
+        data-start="7.09"
+        data-duration="0.09"
+        data-volume="0.4"
+      ></audio>
+      <audio
+        id="sfx-chart"
+        src="./assets/sfx/drop_001.ogg"
+        data-start="8.74"
+        data-duration="0.11"
+        data-volume="0.4"
+      ></audio>
+      <audio
+        id="sfx-scan"
+        src="./assets/sfx/switch7.ogg"
+        data-start="14.2"
+        data-duration="0.19"
+        data-volume="0.45"
+      ></audio>
+      <audio
+        id="sfx-outro"
+        src="./assets/sfx/impactMetal_heavy_000.ogg"
+        data-start="16.2"
+        data-duration="0.17"
+        data-volume="0.5"
+      ></audio>
+
+      <!-- Main Visual Stage (Scenes 1-4) -->
+      <div id="main-stage" class="stage-container clip" data-start="0" data-duration="16.2">
+        <!-- Left Side Dynamic Narrative -->
+        <div class="left-content">
+          <!-- Scene 1 Narrative (0 - 3.5s) -->
+          <div id="narrative-s1" style="position: absolute; width: 780px;">
+            <div class="brand-chip">
+              <span class="pulse-dot"></span>
+              Live Vehicle Telemetry
+            </div>
+            <h1 class="hero-title">
+              YOUR CAR.<br />
+              <span class="highlight">DECODED.</span>
+            </h1>
+            <p class="hero-subtitle">
+              Precision real-time OBD-II telemetry & diagnostics directly in your pocket.
+            </p>
+            <div class="pill-row">
+              <span class="tech-pill">Kable Bluetooth LE</span>
+              <span class="tech-pill">Jetpack Compose</span>
+              <span class="tech-pill">SAE J1979</span>
+            </div>
+          </div>
+
+          <!-- Scene 2 Narrative (3.5s - 8.5s) -->
+          <div id="narrative-s2" style="position: absolute; width: 780px; opacity: 0;">
+            <div class="brand-chip">
+              <span class="pulse-dot"></span>
+              Sub-Millisecond Engine Polling
+            </div>
+            <h1 class="hero-title">
+              REAL-TIME<br />
+              <span class="highlight">COCKPIT DIALS</span>
+            </h1>
+            <p class="hero-subtitle">
+              High-frequency PID command interleaving: RPM, Speed, Load, and Boost stream with zero lag.
+            </p>
+            <div class="callout-card">
+              <div class="callout-icon icon-cyan">PID</div>
+              <div class="callout-text">
+                <h3>Priority Command Scheduler</h3>
+                <p>Fast vs. slow PID arbitration ensures critical engine metrics never miss a cycle.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scene 3 Narrative (8.5s - 13.5s) -->
+          <div id="narrative-s3" style="position: absolute; width: 780px; opacity: 0;">
+            <div class="brand-chip">
+              <span class="pulse-dot"></span>
+              Interactive Timeseries Charts
+            </div>
+            <h1 class="hero-title">
+              OFFLINE SESSION<br />
+              <span class="highlight-green">ANALYTICS</span>
+            </h1>
+            <p class="hero-subtitle">
+              High-density Vico charts calculate Min, Avg, and Max metrics across your full driving session.
+            </p>
+            <div class="callout-card">
+              <div class="callout-icon icon-green">🔒</div>
+              <div class="callout-text">
+                <h3>100% Offline & Encrypted</h3>
+                <p>Room Database encrypted via SQLCipher AES-256 GCM. Zero cloud tracking.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scene 4 Narrative (13.5s - 16.2s) -->
+          <div id="narrative-s4" style="position: absolute; width: 780px; opacity: 0;">
+            <div class="brand-chip">
+              <span class="pulse-dot"></span>
+              Vehicle Health Check
+            </div>
+            <h1 class="hero-title">
+              INSTANT DTC<br />
+              <span class="highlight">SCAN & CLEAR</span>
+            </h1>
+            <p class="hero-subtitle">
+              Diagnose engine check lights instantly with deep SAE trouble code analysis.
+            </p>
+            <div class="pill-row">
+              <span class="tech-pill">Mode 03 Trouble Codes</span>
+              <span class="tech-pill">Mode 04 Clear DTCs</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Phone Device & Screen Rotator -->
+        <div class="right-content">
+          <!-- Floating Metrics Badges for Scene 2 -->
+          <div id="badge-rpm" class="floating-badge" style="top: 180px; left: -100px; opacity: 0;">
+            <div>
+              <div class="val">725 RPM</div>
+              <div class="lbl">Engine Idle · Mode 010C</div>
+            </div>
+          </div>
+
+          <div id="badge-coolant" class="floating-badge" style="top: 360px; right: -50px; opacity: 0;">
+            <div>
+              <div class="val" style="color: #00ff88;">63 °C</div>
+              <div class="lbl">Coolant Temp · Mode 0105</div>
+            </div>
+          </div>
+
+          <div id="badge-load" class="floating-badge" style="bottom: 220px; left: -80px; opacity: 0;">
+            <div>
+              <div class="val">21 %</div>
+              <div class="lbl">Engine Load · Mode 0104</div>
+            </div>
+          </div>
+
+          <!-- Hardware Phone Frame -->
+          <div id="phone" class="phone-frame">
+            <div class="phone-notch"></div>
+            <div id="scan-line" class="scan-line"></div>
+
+            <!-- Screen 1: Real-time Cockpit Gauges -->
+            <img
+              id="screen-dash"
+              class="screen-img"
+              src="./assets/images/Screenshot_2026-09-15-16-06-47-06_25b065d89fc63dcc79b4748f92127b83.jpg"
+              alt="XCan Real-time Dashboard"
+            />
+
+            <!-- Screen 2: Telemetry Session Logs -->
+            <img
+              id="screen-logs"
+              class="screen-img"
+              src="./assets/images/Screenshot_2026-09-15-16-07-03-82_25b065d89fc63dcc79b4748f92127b83.jpg"
+              alt="XCan Session Logs"
+              style="opacity: 0;"
+            />
+
+            <!-- Screen 3: Diagnostics Scanner -->
+            <img
+              id="screen-diag"
+              class="screen-img"
+              src="./assets/images/Screenshot_2026-09-15-16-07-10-73_25b065d89fc63dcc79b4748f92127b83.jpg"
+              alt="XCan Diagnostics"
+              style="opacity: 0;"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Outro Hero Final Lockup (16.2s - 19.0s) -->
+      <div id="outro-screen" class="outro-overlay clip" data-start="16.2" data-duration="2.8" style="opacity: 0;">
+        <div class="outro-badge">XC</div>
+        <h1 class="outro-title">XCan</h1>
+        <div class="outro-sub">Real-Time Vehicle Cockpit</div>
+        <p class="outro-tagline">
+          Zero Cloud. Zero Latency. Pure CAN Telemetry.<br />
+          Engineered for Android with modern architecture standards.
+        </p>
+        <div class="pill-row" style="justify-content: center; max-width: 900px;">
+          <span class="tech-pill">Kotlin 2.2</span>
+          <span class="tech-pill">Jetpack Compose</span>
+          <span class="tech-pill">Kable BLE</span>
+          <span class="tech-pill">SQLCipher AES-256</span>
+          <span class="tech-pill">Vico Charts</span>
+          <span class="tech-pill">Offline-First MVI</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- GSAP Master Timeline -->
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // ==========================================
+      // SCENE 1: THE IGNITION (0.0s - 3.5s)
+      // ==========================================
+      tl.fromTo(
+        "#phone",
+        { opacity: 0, x: 260, rotation: 4, scale: 0.92 },
+        { opacity: 1, x: 0, rotation: 0, scale: 1, duration: 1.2, ease: "power3.out" },
+        0.3
+      );
+
+      tl.fromTo(
+        "#narrative-s1 .brand-chip",
+        { opacity: 0, y: 20 },
+        { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+        0.4
+      );
+
+      tl.fromTo(
+        "#narrative-s1 .hero-title",
+        { opacity: 0, y: 30 },
+        { opacity: 1, y: 0, duration: 0.7, ease: "power2.out" },
+        0.6
+      );
+
+      tl.fromTo(
+        "#narrative-s1 .hero-subtitle",
+        { opacity: 0, y: 20 },
+        { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" },
+        0.9
+      );
+
+      tl.fromTo(
+        "#narrative-s1 .pill-row",
+        { opacity: 0, scale: 0.95 },
+        { opacity: 1, scale: 1, duration: 0.5, ease: "power2.out" },
+        1.2
+      );
+
+      // HUD scan beam over phone screen using transform y
+      tl.fromTo(
+        "#scan-line",
+        { y: 0, opacity: 0 },
+        { y: 870, opacity: 1, duration: 1.5, ease: "power2.inOut" },
+        0.8
+      );
+      tl.to("#scan-line", { opacity: 0, duration: 0.2 }, 2.3);
+
+      // Exit Scene 1 Narrative
+      tl.to("#narrative-s1", { opacity: 0, y: -24, duration: 0.4, ease: "power2.in" }, 3.1);
+
+      // ==========================================
+      // SCENE 2: REAL-TIME COCKPIT DIALS (3.5s - 8.5s)
+      // ==========================================
+      tl.fromTo(
+        "#narrative-s2",
+        { opacity: 0, y: 24 },
+        { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" },
+        3.5
+      );
+
+      // Subtle phone push into telemetry inspection mode
+      tl.to("#phone", { x: 30, scale: 1.04, duration: 0.8, ease: "power2.out" }, 3.5);
+
+      // Beat-synced Metric Callouts popping out from phone
+      tl.fromTo(
+        "#badge-rpm",
+        { opacity: 0, x: 50, scale: 0.85 },
+        { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
+        4.39
+      );
+
+      tl.fromTo(
+        "#badge-coolant",
+        { opacity: 0, x: -50, scale: 0.85 },
+        { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
+        6.00
+      );
+
+      tl.fromTo(
+        "#badge-load",
+        { opacity: 0, x: 50, scale: 0.85 },
+        { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
+        7.09
+      );
+
+      // Exit Scene 2 elements
+      tl.to(
+        ["#narrative-s2", "#badge-rpm", "#badge-coolant", "#badge-load"],
+        { opacity: 0, y: -20, duration: 0.4, ease: "power2.in" },
+        8.1
+      );
+
+      // ==========================================
+      // SCENE 3: SESSION ANALYTICS (8.5s - 13.5s)
+      // ==========================================
+      // Cross-fade phone screen to session charts
+      tl.to("#screen-dash", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 8.5);
+      tl.fromTo("#screen-logs", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 8.5);
+
+      tl.to("#phone", { x: 0, scale: 1.0, duration: 0.8, ease: "power2.out" }, 8.5);
+
+      tl.fromTo(
+        "#narrative-s3",
+        { opacity: 0, y: 24 },
+        { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" },
+        8.6
+      );
+
+      // Scan beam down the charts with immediateRender: false
+      tl.fromTo(
+        "#scan-line",
+        { y: 0, opacity: 0 },
+        { y: 870, opacity: 0.9, duration: 1.4, ease: "power1.inOut", immediateRender: false },
+        9.2
+      );
+      tl.to("#scan-line", { opacity: 0, duration: 0.2 }, 10.6);
+
+      // Exit Scene 3
+      tl.to("#narrative-s3", { opacity: 0, y: -20, duration: 0.4, ease: "power2.in" }, 13.1);
+
+      // ==========================================
+      // SCENE 4: INSTANT DIAGNOSTICS (13.5s - 16.2s)
+      // ==========================================
+      // Cross-fade phone screen to Diagnostics scanner
+      tl.to("#screen-logs", { opacity: 0, duration: 0.5, ease: "power2.inOut" }, 13.5);
+      tl.fromTo("#screen-diag", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.inOut" }, 13.5);
+
+      tl.fromTo(
+        "#narrative-s4",
+        { opacity: 0, y: 24 },
+        { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+        13.5
+      );
+
+      // Pulse scan line at 14.0s with immediateRender: false
+      tl.fromTo(
+        "#scan-line",
+        { y: 200, opacity: 0 },
+        { y: 550, opacity: 1, duration: 0.8, ease: "power2.inOut", immediateRender: false },
+        14.0
+      );
+      tl.to("#scan-line", { opacity: 0, duration: 0.2 }, 14.8);
+
+      // Stage exit into outro
+      tl.to("#narrative-s4", { opacity: 0, duration: 0.3 }, 15.9);
+      tl.to("#phone", { opacity: 0, scale: 0.8, duration: 0.5, ease: "power2.in" }, 15.8);
+
+      // ==========================================
+      // SCENE 5: HERO OUTRO LOCKUP (16.2s - 19.0s)
+      // ==========================================
+      tl.fromTo(
+        "#outro-screen",
+        { opacity: 0, scale: 0.92 },
+        { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" },
+        16.2
+      );
+
+      tl.fromTo(
+        "#outro-screen .tech-pill",
+        { opacity: 0, y: 15 },
+        { opacity: 1, y: 0, stagger: 0.08, duration: 0.4, ease: "power2.out" },
+        16.6
+      );
+
+      // Register master timeline with Hyperframes
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+[
+    {
+        "id": "ADR-001",
+        "title": "Strict Domain Isolation & Immutable UDF StateFlow",
+        "category": "ARCHITECTURE",
+        "decision": "Domain classes have zero Android imports; ViewModels expose a single immutable StateFlow<UiState>.",
+        "consequences": "Enforced deterministically via Konsist AST gate.",
+        "projectId": "carSync-8cc069bf",
+        "createdAtMs": 1794007907559
+    },
+    {
+        "id": "ADR-002",
+        "title": "Tri-tier Diagnostic Trouble Codes Classification and Permanent Clearing Guard",
+        "category": "FEATURE_DIAGNOSTICS",
+        "decision": "Categorize DTCs into Stored (Red), Pending (Amber), and Permanent (Cyan) per SAE J1979; require explicit user confirmation with permanent code drive cycle explanation before clearing.",
+        "consequences": "",
+        "projectId": "carSync-8cc069bf",
+        "createdAtMs": 1794009503985
+    },
+    {
+        "id": "ADR-003",
+        "title": "Vehicle Care Odometer Tracking and Room Service Schedule Persistence",
+        "category": "FEATURE_MAINTENANCE",
+        "decision": "Track odometer in CarProfile entity with manual prompt fallback when OBD2 PID 01A6 is unsupported; persist recurring service schedules in Room ServiceScheduleEntity with automatic progress bars and quick-complete logging.",
+        "consequences": "",
+        "projectId": "carSync-8cc069bf",
+        "createdAtMs": 1794009508538
+    }
+]

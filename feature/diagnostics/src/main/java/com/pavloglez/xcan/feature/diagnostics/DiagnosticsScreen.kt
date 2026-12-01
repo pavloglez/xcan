@@ -1,5 +1,10 @@
 package com.pavloglez.xcan.feature.diagnostics
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,8 +51,10 @@ import com.pavloglez.xcan.core.ui.components.ChassisPanel
 import com.pavloglez.xcan.core.ui.components.LinkFooterStrip
 import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.StatusPill
+import com.pavloglez.xcan.core.ui.components.TactileHoldKey
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.components.rememberReducedMotion
 import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
@@ -57,6 +65,7 @@ import com.pavloglez.xcan.core.ui.theme.RacingGreen
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
 import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 import com.pavloglez.xcan.core.ui.theme.XCanTheme
 import com.pavloglez.xcan.core.ui.theme.XCanTokens
 import com.pavloglez.xcan.feature.diagnostics.presentation.DiagnosticsIntent
@@ -97,6 +106,7 @@ fun DiagnosticsScreen(
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+    val reducedMotion = rememberReducedMotion()
 
     Box(
         modifier = modifier
@@ -162,8 +172,12 @@ fun DiagnosticsScreen(
                     )
                 }
 
-                // 3. INLINE CHALK CONFIRMATION PLATE (replaces generic dialog)
-                if (showClearConfirm) {
+                // 3. INLINE CHALK CONFIRMATION PLATE WITH HOLD-TO-ERASE SAFEGUARD
+                AnimatedVisibility(
+                    visible = showClearConfirm,
+                    enter = if (reducedMotion) fadeIn() else expandVertically(XCanSprings.defaultUi()) + fadeIn(XCanSprings.defaultUi()),
+                    exit = if (reducedMotion) fadeOut() else shrinkVertically(XCanSprings.defaultUi()) + fadeOut()
+                ) {
                     ChassisPanel(
                         inverted = true,
                         accentBorderColor = Vermilion,
@@ -176,7 +190,7 @@ fun DiagnosticsScreen(
                                 inverted = true
                             )
                             Text(
-                                text = "Clears stored/pending trouble codes, turns off MIL check-engine lamp, and resets OBD-II readiness drive-cycle monitors.",
+                                text = "Clears stored/pending trouble codes, turns off MIL check-engine lamp, and resets OBD-II readiness drive-cycle monitors. Hold key to execute Mode 04.",
                                 style = TelemetryType.BodySm,
                                 color = ChassisLowest
                             )
@@ -186,11 +200,12 @@ fun DiagnosticsScreen(
                                     onClick = { showClearConfirm = false },
                                     modifier = Modifier.weight(1f)
                                 )
-                                TactileKey(
-                                    label = "CONFIRM CLEAR",
+                                TactileHoldKey(
+                                    label = "HOLD TO CLEAR",
+                                    holdLabel = "ERASING...",
                                     variant = TactileKeyVariant.VERMILION,
                                     testTag = "btn_confirm_clear_dtcs",
-                                    onClick = {
+                                    onHoldComplete = {
                                         showClearConfirm = false
                                         onClearClicked()
                                     },
@@ -399,7 +414,7 @@ private fun DtcOverviewPanel(state: DiagnosticsState) {
 private fun MetricCountCell(
     label: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color,
+    valueColor: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -425,6 +440,10 @@ private fun FaultCodeChassisCard(
         DtcType.PENDING -> "PENDING" to Amber
         DtcType.PERMANENT -> "PERMANENT" to LedRed
     }
+    val formattedSubsystem = dtc.subsystem
+        .replace(" // ", " · ")
+        .replace("//", "")
+        .trim()
 
     ChassisPanel(
         accentBorderColor = tierColor.copy(alpha = 0.65f),
@@ -447,13 +466,13 @@ private fun FaultCodeChassisCard(
                             .background(tierColor)
                     )
                     Text(
-                        text = "DTC #$index // ${dtc.type.name}",
+                        text = "DTC #$index · ${dtc.type.name}",
                         style = TelemetryType.LabelSm,
                         color = tierColor
                     )
                 }
                 Text(
-                    text = "[ ${dtc.subsystem} ]",
+                    text = "[ $formattedSubsystem ]",
                     style = TelemetryType.LabelSm,
                     color = SubGridText
                 )
@@ -608,8 +627,8 @@ private fun DiagnosticsScreenPreview() {
                 batteryVoltage = 14.2f,
                 latencyMs = 12L,
                 faultCodes = listOf(
-                    DiagnosticTroubleCode("P0171", "System Too Lean (Bank 1)", DtcType.STORED, "POWERTRAIN // FUEL & AIR"),
-                    DiagnosticTroubleCode("P0420", "Catalyst System Efficiency Below Threshold (Bank 1)", DtcType.PENDING, "EMISSIONS // EXHAUST")
+                    DiagnosticTroubleCode("P0171", "System Too Lean (Bank 1)", DtcType.STORED, "POWERTRAIN · FUEL & AIR"),
+                    DiagnosticTroubleCode("P0420", "Catalyst System Efficiency Below Threshold (Bank 1)", DtcType.PENDING, "EMISSIONS · EXHAUST")
                 ),
                 freezeFrame = FreezeFrameSnapshot(
                     triggerDtc = "P0171",

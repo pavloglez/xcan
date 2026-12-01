@@ -6,12 +6,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.pavloglez.xcan.core.model.ObdSensor
 import com.pavloglez.xcan.core.model.SensorScanStatus
@@ -38,6 +41,7 @@ import com.pavloglez.xcan.core.ui.theme.ChassisHigh
 import com.pavloglez.xcan.core.ui.theme.ChassisLow
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
 import com.pavloglez.xcan.core.ui.theme.GridGray
+import com.pavloglez.xcan.core.ui.theme.GridGrayBright
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
 import com.pavloglez.xcan.core.ui.theme.Vermilion
@@ -60,6 +64,16 @@ fun DashboardConfigBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = ChassisLow,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+                    .background(GridGrayBright)
+            )
+        },
         modifier = modifier
     ) {
         DashboardConfigSheetContent(
@@ -140,7 +154,7 @@ fun DashboardConfigSheetContent(
         Spacer(Modifier.height(12.dp))
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(allSensors) { sensor ->
+            items(allSensors, key = { it.pid }) { sensor ->
                 val isChecked = sensor.pid in selectedPids
                 Row(
                     modifier = Modifier
@@ -152,27 +166,30 @@ fun DashboardConfigSheetContent(
                             if (isChecked) Vermilion else GridGray,
                             RoundedCornerShape(XCanTokens.CornerSmall)
                         )
-                        .bounceClick(onClick = { onToggleSensor(sensor.pid, !isChecked) })
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .bounceClick(
+                            role = Role.Checkbox,
+                            onClick = { onToggleSensor(sensor.pid, !isChecked) }
+                        )
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
                         checked = isChecked,
-                        onCheckedChange = { onToggleSensor(sensor.pid, it) },
+                        onCheckedChange = null,
                         colors = CheckboxDefaults.colors(
                             checkedColor = Vermilion,
                             uncheckedColor = SubGridText,
                             checkmarkColor = ChassisLowest
                         )
                     )
-                    Column(Modifier.padding(start = 6.dp)) {
+                    Column(Modifier.padding(start = 10.dp)) {
                         Text(
                             text = "${sensor.displayName.uppercase()} [${sensor.pid}]",
                             color = Chalk,
                             style = TelemetryType.LabelLg
                         )
                         Text(
-                            text = "PID ${sensor.pid} // UNIT: ${sensor.unit.uppercase()}",
+                            text = "PID ${sensor.pid} · UNIT: ${sensor.unit.uppercase()}",
                             color = SubGridText,
                             style = TelemetryType.LabelSm
                         )

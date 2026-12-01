@@ -170,7 +170,7 @@ class DiagnosticsViewModel @Inject constructor(
             scanStatus = ScanStatus.SCANNING,
             scanProgress = DtcScanProgress(
                 overallPercent = 65,
-                stageLabel = "BUS INTERROGATION // MODE 01/02/03/07/0A",
+                stageLabel = "BUS INTERROGATION · MODE 01/02/03/07/0A",
                 pidsQueried = 12,
                 ecuUnits = defaultEcuScanUnits(scanning = true, codes = emptyList())
             )
@@ -253,7 +253,7 @@ class DiagnosticsViewModel @Inject constructor(
 
         return listOf(
             EcuScanUnit(
-                indexLabel = "01 //",
+                indexLabel = "[01]",
                 name = "ECM (ENGINE MODULE)",
                 subtitle = "POWERTRAIN • CAN ID: 0x7E0",
                 canIdHex = "0x7E0",
@@ -266,7 +266,7 @@ class DiagnosticsViewModel @Inject constructor(
                 progressPercent = if (scanning) 82 else 100
             ),
             EcuScanUnit(
-                indexLabel = "02 //",
+                indexLabel = "[02]",
                 name = "TCM (TRANSMISSION)",
                 subtitle = "DRIVETRAIN • CAN ID: 0x7E1",
                 canIdHex = "0x7E1",
@@ -274,7 +274,7 @@ class DiagnosticsViewModel @Inject constructor(
                 progressPercent = 100
             ),
             EcuScanUnit(
-                indexLabel = "03 //",
+                indexLabel = "[03]",
                 name = "ABS / ESC (BRAKE CONTROL)",
                 subtitle = "DYNAMIC STABILITY • CAN ID: 0x760",
                 canIdHex = "0x760",
@@ -286,7 +286,7 @@ class DiagnosticsViewModel @Inject constructor(
                 faultCount = chassisFaults
             ),
             EcuScanUnit(
-                indexLabel = "04 //",
+                indexLabel = "[04]",
                 name = "BCM (BODY / GATEWAY)",
                 subtitle = "INTERIOR / CAN GW • CAN ID: 0x7B0",
                 canIdHex = "0x7B0",
@@ -298,7 +298,7 @@ class DiagnosticsViewModel @Inject constructor(
                 faultCount = netFaults
             ),
             EcuScanUnit(
-                indexLabel = "05 //",
+                indexLabel = "[05]",
                 name = "SRS (RESTRAINT SYSTEM)",
                 subtitle = "SUPPLEMENTAL • CAN ID: 0x750",
                 canIdHex = "0x750",

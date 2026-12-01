@@ -10,19 +10,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,7 +45,6 @@ import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
 import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
-import com.pavloglez.xcan.core.ui.theme.ChassisLowest
 import com.pavloglez.xcan.core.ui.theme.ChassisSurface
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
@@ -99,37 +92,24 @@ fun MaintenanceScreen(
     val distUnit = if (state.useMetric) "km" else "mi"
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy", Locale.US) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = ChassisSurface,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                shape = RoundedCornerShape(XCanTokens.CornerSmall),
-                containerColor = Vermilion,
-                contentColor = ChassisLowest
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = "Add Log"
-                )
-            }
-        }
-    ) { innerPadding ->
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ChassisSurface)
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ChassisSurface)
-                .padding(innerPadding),
+                .background(ChassisSurface),
             contentPadding = PaddingValues(
                 horizontal = XCanTokens.ScreenMargin,
                 vertical = XCanTokens.SpaceMd
             ),
             verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
         ) {
-            // 1. ODOMETER & VEHICLE HEADER CHASSIS
+            // 1. ODOMETER & VEHICLE HEADER CHASSIS + TACTILE ADD ACTION
             item(key = "odo_header") {
-                val carTitle = state.activeCar?.let { "Maintenance - ${it.name}" } ?: "Maintenance Registry"
+                val carTitle = state.activeCar?.let { "Maintenance - ${it.name}" } ?: "Maintenance History"
                 val displayOdo = if (state.useMetric) {
                     state.odometerReading
                 } else {
@@ -144,7 +124,6 @@ fun MaintenanceScreen(
                         )
                         ModuleHeader(
                             indexTag = "[PID 01A6]",
-                            jpLabel = "距離計",
                             title = "ECU ODOMETER TELEMETRY",
                             trailingText = distUnit.uppercase()
                         )
@@ -167,6 +146,15 @@ fun MaintenanceScreen(
                                 onClick = onReadOdometer
                             )
                         }
+                        TactileKey(
+                            label = "ADD SERVICE LOG",
+                            icon = Icons.Filled.Add,
+                            contentDescription = "Add Log",
+                            variant = TactileKeyVariant.VERMILION,
+                            testTag = "btn_add_maintenance_log",
+                            onClick = { showAddDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -251,7 +239,7 @@ fun MaintenanceScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(64.dp)) }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 
@@ -290,7 +278,7 @@ private fun ServiceScheduleChassisCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
-            ) {
+                            ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(schedule.title.uppercase(), style = TelemetryType.HeadlineMd, color = Chalk)
                     Text(
@@ -310,7 +298,8 @@ private fun ServiceScheduleChassisCard(
             SegmentedMeter(
                 fraction = ratio.coerceIn(0f, 1f),
                 segments = 14,
-                segmentHeight = 10.dp
+                segmentHeight = 10.dp,
+                semanticsLabel = schedule.title
             )
         }
     }

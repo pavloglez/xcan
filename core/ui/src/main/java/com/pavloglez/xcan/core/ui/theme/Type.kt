@@ -82,7 +82,7 @@ object TelemetryType {
         fontFamily = SpaceMonoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
+        lineHeight = 15.sp,
         fontFeatureSettings = TABULAR_FEATURES
     )
 
@@ -90,26 +90,26 @@ object TelemetryType {
         fontFamily = SpaceMonoFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.06.em,
+        lineHeight = 15.sp,
+        letterSpacing = 0.04.em,
         fontFeatureSettings = TABULAR_FEATURES
     )
 
     val LabelMd = TextStyle(
         fontFamily = SpaceMonoFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        letterSpacing = 0.08.em,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.04.em,
         fontFeatureSettings = TABULAR_FEATURES
     )
 
     val LabelSm = TextStyle(
         fontFamily = SpaceMonoFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 9.sp,
-        lineHeight = 11.sp,
-        letterSpacing = 0.10.em,
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 0.04.em,
         fontFeatureSettings = TABULAR_FEATURES
     )
 }

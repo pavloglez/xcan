@@ -1,0 +1,1 @@
+Turn your phone into a race-grade OBD-II telemetry cockpit. Built XCan: 100% offline, encrypted, real-time CAN bus diagnostics with Jetpack Compose.

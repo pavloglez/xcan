@@ -3,11 +3,15 @@ package com.pavloglez.xcan.feature.logging
 import com.pavloglez.xcan.feature.logging.presentation.LogSessionDetailState
 import com.pavloglez.xcan.feature.logging.presentation.SensorMetricSeries
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import com.pavloglez.xcan.core.model.LogEntry
 import com.pavloglez.xcan.core.model.LogSession
 import org.junit.Rule
@@ -97,5 +101,13 @@ class LogSessionDetailScreenTest {
 
         // Verify values with units for Speed (all 3 chips have 65.0 KM/H)
         composeTestRule.onAllNodesWithText("65.0 KM/H").onFirst().assertIsDisplayed()
+
+        // Verify direct waveform tap-to-seek updates cursor readout from 1200.0 (t=1.0) to 800.0 (t=0.0)
+        composeTestRule.onNodeWithText("1200.0").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("trace_010C").performTouchInput {
+            click(Offset(10f, centerY))
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("800.0").assertIsDisplayed()
     }
 }

@@ -1,8 +1,12 @@
 package com.pavloglez.xcan.feature.canbus.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.pavloglez.xcan.core.model.CanBusProfile
 import com.pavloglez.xcan.core.model.CanIdSummary
@@ -48,6 +53,8 @@ import com.pavloglez.xcan.core.ui.components.SegmentedMeter
 import com.pavloglez.xcan.core.ui.components.StatusPill
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.components.bounceClick
+import com.pavloglez.xcan.core.ui.components.rememberReducedMotion
 import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisHigh
@@ -58,6 +65,7 @@ import com.pavloglez.xcan.core.ui.theme.RacingGreen
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
 import com.pavloglez.xcan.core.ui.theme.Vermilion
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 import com.pavloglez.xcan.core.ui.theme.XCanTokens
 import com.pavloglez.xcan.feature.canbus.presentation.CanBusIntent
 import com.pavloglez.xcan.feature.canbus.presentation.CanBusUiState
@@ -74,6 +82,7 @@ fun CanScanAndMonitorContent(
     var showFilterDrawer by remember { mutableStateOf(false) }
     var filterIdInput by remember(state.activeFilterIdHex) { mutableStateOf(state.activeFilterIdHex) }
     var filterMaskInput by remember(state.activeFilterMaskHex) { mutableStateOf(state.activeFilterMaskHex) }
+    val reducedMotion = rememberReducedMotion()
 
     val isScanning = state.discoveryStatus is DiscoveryStatus.Scanning
 
@@ -91,7 +100,7 @@ fun CanScanAndMonitorContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModuleHeader(
                         indexTag = "[+]",
-                        title = "CAN BUS INTERROGATION // ISO 11898",
+                        title = "CAN BUS INTERROGATION · ISO 11898",
                         trailingText = "${state.selectedBusProfile.baudRateKbps} KBPS",
                         trailingColor = if (state.isConnected) RacingGreen else SubGridText
                     )
@@ -107,6 +116,10 @@ fun CanScanAndMonitorContent(
                             val selected = profile == state.selectedBusProfile
                             Box(
                                 modifier = Modifier
+                                    .bounceClick(
+                                        role = Role.RadioButton,
+                                        onClick = { onIntent(CanBusIntent.SelectBusProfile(profile)) }
+                                    )
                                     .clip(RoundedCornerShape(XCanTokens.CornerMicro))
                                     .background(if (selected) Vermilion else ChassisHigh)
                                     .border(
@@ -114,8 +127,8 @@ fun CanScanAndMonitorContent(
                                         if (selected) Vermilion else GridGray,
                                         RoundedCornerShape(XCanTokens.CornerMicro)
                                     )
-                                    .clickable { onIntent(CanBusIntent.SelectBusProfile(profile)) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = profile.shortName,
@@ -216,7 +229,11 @@ fun CanScanAndMonitorContent(
                     )
                 }
 
-                if (showFilterDrawer) {
+                AnimatedVisibility(
+                    visible = showFilterDrawer,
+                    enter = if (reducedMotion) fadeIn() else expandVertically(XCanSprings.defaultUi()) + fadeIn(XCanSprings.defaultUi()),
+                    exit = if (reducedMotion) fadeOut() else shrinkVertically(XCanSprings.defaultUi()) + fadeOut()
+                ) {
                     ChassisPanel(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ModuleHeader(indexTag = "[MASK]", title = "HARDWARE ACCEPTANCE FILTER & MODE")
@@ -352,7 +369,7 @@ fun CanScanAndMonitorContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("[+] BUS TOPOLOGY // PHYSICAL NODES", style = TelemetryType.LabelMd, color = Chalk)
+                    Text("[+] BUS TOPOLOGY · PHYSICAL NODES", style = TelemetryType.LabelMd, color = Chalk)
                     Text("${state.discoveredEcus.size} DISCOVERED", style = TelemetryType.LabelSm, color = Vermilion)
                 }
             }
@@ -381,7 +398,7 @@ fun CanScanAndMonitorContent(
                     ModuleHeader(
                         indexTag = "[MONITOR]",
                         title = "CAN FRAME SNIFFER",
-                        trailingText = "IDS: ${state.liveIdTable.size} // ${state.monitorStats.activeFilterLabel}"
+                        trailingText = "IDS: ${state.liveIdTable.size} · ${state.monitorStats.activeFilterLabel}"
                     )
 
                     Row(

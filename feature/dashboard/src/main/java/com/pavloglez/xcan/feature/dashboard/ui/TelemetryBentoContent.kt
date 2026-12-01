@@ -2,7 +2,6 @@ package com.pavloglez.xcan.feature.dashboard.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,12 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -32,27 +31,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.pavloglez.xcan.core.bluetooth.ConnectionStatus
 import com.pavloglez.xcan.core.data.LoggingState
 import com.pavloglez.xcan.core.model.ObdConstants
+import com.pavloglez.xcan.core.model.ObdSensor
 import com.pavloglez.xcan.core.ui.components.ChassisPanel
 import com.pavloglez.xcan.core.ui.components.GhostReadout
 import com.pavloglez.xcan.core.ui.components.LinkFooterStrip
 import com.pavloglez.xcan.core.ui.components.ModuleHeader
 import com.pavloglez.xcan.core.ui.components.OscilloscopeTrace
 import com.pavloglez.xcan.core.ui.components.SegmentedMeter
-import com.pavloglez.xcan.core.ui.components.StatusPill
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
 import com.pavloglez.xcan.core.ui.components.VerticalSegmentedLadder
 import com.pavloglez.xcan.core.ui.components.WireframeSpeedDial
+import com.pavloglez.xcan.core.ui.components.bounceClick
 import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
+import com.pavloglez.xcan.core.ui.theme.ChassisHigh
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
 import com.pavloglez.xcan.core.ui.theme.GridGray
-import com.pavloglez.xcan.core.ui.theme.LedRed
 import com.pavloglez.xcan.core.ui.theme.RacingGreen
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
@@ -102,7 +102,7 @@ fun StandardTelemetryContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
     ) {
-        // 1. TOP HARDWARE MODULE // VEHICLE META BAR
+        // 1. TOP HARDWARE MODULE · VEHICLE META BAR
         VehicleMetaModule(
             state = state,
             onShowCarSelect = onShowCarSelect,
@@ -119,14 +119,13 @@ fun StandardTelemetryContent(
             onShowLogs = onShowLogs
         )
 
-        // 3. GAUGES BENTO // RETRO-FUTURISTIC TE-INSPIRED INSTRUMENTS
-        // [01] ENGINE RPM // FULL WIDTH SAMPLER DISPLAY
+        // 3. GAUGES BENTO · RETRO-FUTURISTIC TE-INSPIRED INSTRUMENTS
+        // [01] ENGINE RPM · FULL WIDTH SAMPLER DISPLAY
         val peakRpm = state.sessionPeaks[ObdConstants.PID_ENGINE_RPM]
         ChassisPanel(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModuleHeader(
                     indexTag = "[01]",
-                    jpLabel = "回転数",
                     title = "ENGINE RPM",
                     trailingText = "REDLINE: 6,500"
                 )
@@ -152,7 +151,8 @@ fun StandardTelemetryContent(
                     fraction = (rpm ?: 0f) / 7500f,
                     segments = 16,
                     warningStartFraction = 0.65f,
-                    dangerStartFraction = 0.85f
+                    dangerStartFraction = 0.85f,
+                    semanticsLabel = "Engine RPM level"
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -177,7 +177,6 @@ fun StandardTelemetryContent(
                 ) {
                     ModuleHeader(
                         indexTag = "[02]",
-                        jpLabel = "速度",
                         title = "SPEED"
                     )
                     WireframeSpeedDial(
@@ -210,13 +209,12 @@ fun StandardTelemetryContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModuleHeader(
                         indexTag = "[03]",
-                        jpLabel = "負荷",
                         title = "LOAD"
                     )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(104.dp),
+                            .heightIn(min = 104.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -236,7 +234,8 @@ fun StandardTelemetryContent(
                         VerticalSegmentedLadder(
                             fraction = (load ?: 0f) / 100f,
                             segments = 9,
-                            height = 94.dp
+                            height = 94.dp,
+                            semanticsLabel = "Engine Load percentage"
                         )
                     }
                     Text(
@@ -273,7 +272,6 @@ fun StandardTelemetryContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModuleHeader(
                         indexTag = "[04]",
-                        jpLabel = "冷却水",
                         title = "ECT",
                         trailingText = "[+]"
                     )
@@ -295,7 +293,8 @@ fun StandardTelemetryContent(
                         segments = 8,
                         segmentHeight = 10.dp,
                         warningStartFraction = 0.78f,
-                        dangerStartFraction = 0.88f
+                        dangerStartFraction = 0.88f,
+                        semanticsLabel = "Coolant Temperature"
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -319,7 +318,6 @@ fun StandardTelemetryContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ModuleHeader(
                         indexTag = "[05]",
-                        jpLabel = "吸気温",
                         title = "IAT",
                         trailingText = "[+]"
                     )
@@ -356,7 +354,7 @@ fun StandardTelemetryContent(
             }
         }
 
-        // [06] MAF AIR FLOW // SPARKLINE OSCILLOSCOPE MODULE
+        // [06] MAF AIR FLOW · SPARKLINE OSCILLOSCOPE MODULE
         val afrString = equivLambda?.takeIf { it > 0.1f }?.let {
             String.format(Locale.US, "AFR: %.1f:1", it * ObdConstants.STOICH_AFR_GASOLINE)
         } ?: "AFR: --.-:1"
@@ -364,7 +362,6 @@ fun StandardTelemetryContent(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModuleHeader(
                     indexTag = "[06]",
-                    jpLabel = "吸入空気量",
                     title = "MAF AIR FLOW",
                     trailingText = if (state.isFrozen) "[FROZEN]" else "LIVE TRACE",
                     trailingColor = if (state.isFrozen) Amber else Vermilion
@@ -389,8 +386,9 @@ fun StandardTelemetryContent(
                 OscilloscopeTrace(
                     samples = state.mafTraceSamples,
                     height = 92.dp,
-                    topLeftOverlay = "PID 0110 // SAMPLES: ${state.mafTraceSamples.size}",
-                    bottomRightOverlay = if (state.mafTraceSamples.isNotEmpty()) "● TRACE ACTIVE" else "○ AWAITING STREAM"
+                    topLeftOverlay = "PID 0110 · SAMPLES: ${state.mafTraceSamples.size}",
+                    bottomRightOverlay = if (state.mafTraceSamples.isNotEmpty()) "● TRACE ACTIVE" else "○ AWAITING STREAM",
+                    semanticsDescription = "MAF air flow live oscilloscope"
                 )
             }
         }
@@ -414,7 +412,7 @@ fun StandardTelemetryContent(
             )
         }
 
-        // 4. HARDWARE ACTION STRIP // MECHANICAL POCKET OPERATOR CONTROLS
+        // 4. HARDWARE ACTION STRIP · MECHANICAL POCKET OPERATOR CONTROLS
         HardwareActionStrip(
             state = state,
             onStartLog = onStartLog,
@@ -456,19 +454,31 @@ private fun VehicleMetaModule(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "SYS.XCAN // CHASSIS: ${car?.id?.take(6)?.uppercase() ?: "UNBOUND"}",
+                    text = "SYS.XCAN · CHASSIS: ${car?.id?.take(6)?.uppercase() ?: "UNBOUND"}",
                     style = TelemetryType.LabelSm,
                     color = SubGridText
                 )
                 val locLabel = state.geoFix?.let {
                     String.format(Locale.US, "[+] %.4f° %.4f°", it.latitude, it.longitude)
                 } ?: "[+] LOC: TAP FOR GPS"
-                Text(
-                    text = locLabel,
-                    style = TelemetryType.LabelSm,
-                    color = if (state.geoFix != null) RacingGreen else SubGridText,
-                    modifier = Modifier.clickable(onClick = onRequestLocation)
-                )
+                Box(
+                    modifier = Modifier
+                        .bounceClick(
+                            role = Role.Button,
+                            onClick = onRequestLocation
+                        )
+                        .clip(RoundedCornerShape(XCanTokens.CornerMicro))
+                        .background(ChassisHigh)
+                        .border(XCanTokens.BorderHairline, GridGray, RoundedCornerShape(XCanTokens.CornerMicro))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = locLabel,
+                        style = TelemetryType.LabelSm,
+                        color = if (state.geoFix != null) RacingGreen else Chalk
+                    )
+                }
             }
 
             Row(
@@ -479,7 +489,12 @@ private fun VehicleMetaModule(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(onClick = onShowCarSelect)
+                        .clip(RoundedCornerShape(XCanTokens.CornerSmall))
+                        .bounceClick(
+                            role = Role.Button,
+                            onClick = onShowCarSelect
+                        )
+                        .padding(vertical = 4.dp)
                 ) {
                     Text(
                         text = car?.let { "${it.year} ${it.make} ${it.model}" }?.uppercase() ?: "TAP TO SELECT VEHICLE",
@@ -487,7 +502,7 @@ private fun VehicleMetaModule(
                         color = Chalk
                     )
                     Text(
-                        text = "計器 // ODOMETER: ${car?.odometerKm ?: 0} KM",
+                        text = "ODOMETER: ${car?.odometerKm ?: 0} KM",
                         style = TelemetryType.LabelSm,
                         color = SubGridText
                     )
@@ -615,7 +630,7 @@ private fun AdapterConnectionModule(
 
 @Composable
 private fun ExtraSensorsGrid(
-    sensors: List<com.pavloglez.xcan.core.model.ObdSensor>,
+    sensors: List<ObdSensor>,
     readings: Map<String, Float>
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)) {

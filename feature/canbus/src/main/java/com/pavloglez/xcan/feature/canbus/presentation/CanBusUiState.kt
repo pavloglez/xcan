@@ -57,6 +57,7 @@ data class CanBusUiState(
     val lastTxResult: TxResult? = null,
     val txAuditLogs: List<TxAuditRecord> = emptyList(),
     val savedSessions: List<CanSessionSummary> = emptyList(),
+    val pendingDeleteSessionId: String? = null,
     val supplyVoltage: Float? = null
 ) {
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED
@@ -92,6 +93,7 @@ sealed interface CanBusIntent {
     data object SendTx : CanBusIntent
 
     data class DeleteSession(val sessionId: String) : CanBusIntent
+    data object UndoDeleteSession : CanBusIntent
     data class RequestExport(val sessionId: String, val format: CanExportFormat) : CanBusIntent
 }
 

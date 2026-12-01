@@ -1,15 +1,21 @@
 package com.pavloglez.xcan.core.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +36,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,13 +55,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -71,15 +88,14 @@ import com.pavloglez.xcan.core.ui.theme.GhostSegment
 import com.pavloglez.xcan.core.ui.theme.GridGray
 import com.pavloglez.xcan.core.ui.theme.GridGrayBright
 import com.pavloglez.xcan.core.ui.theme.KeyLipDark
-import com.pavloglez.xcan.core.ui.theme.LedRed
 import com.pavloglez.xcan.core.ui.theme.RacingGreen
 import com.pavloglez.xcan.core.ui.theme.SubGridText
 import com.pavloglez.xcan.core.ui.theme.TelemetryType
 import com.pavloglez.xcan.core.ui.theme.Vermilion
 import com.pavloglez.xcan.core.ui.theme.VermilionRim
-import com.pavloglez.xcan.core.ui.theme.XCanDuration
-import com.pavloglez.xcan.core.ui.theme.XCanEasing
+import com.pavloglez.xcan.core.ui.theme.XCanSprings
 import com.pavloglez.xcan.core.ui.theme.XCanTokens
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 val LocalActiveCarName = compositionLocalOf<String?> { null }
@@ -179,14 +195,13 @@ fun ChassisPanel(
 }
 
 /**
- * Hardware section title strip: `[01] 回転数 // ENGINE RPM` ... `REDLINE: 6,500`
+ * Hardware section title strip: `[01] ENGINE RPM` ... `REDLINE: 6,500`
  */
 @Composable
 fun ModuleHeader(
     title: String,
     modifier: Modifier = Modifier,
     indexTag: String? = null,
-    jpLabel: String? = null,
     trailingText: String? = null,
     trailingColor: Color = SubGridText,
     inverted: Boolean = false
@@ -212,13 +227,8 @@ fun ModuleHeader(
                     color = tagColor
                 )
             }
-            val combinedTitle = if (!jpLabel.isNullOrBlank()) {
-                "$jpLabel // ${title.uppercase()}"
-            } else {
-                title.uppercase()
-            }
             Text(
-                text = combinedTitle,
+                text = title.uppercase(),
                 style = TelemetryType.LabelMd,
                 color = primaryText,
                 maxLines = 1,
@@ -268,7 +278,8 @@ fun GhostReadout(
                 text = ghostPattern,
                 style = valueStyle,
                 color = ghostColor,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.semantics { contentDescription = "" }
             )
             Text(
                 text = valueText,
@@ -301,7 +312,8 @@ fun SegmentedMeter(
     dangerStartFraction: Float = 0.85f,
     normalColor: Color = Chalk,
     warningColor: Color = Amber,
-    dangerColor: Color = Vermilion
+    dangerColor: Color = Vermilion,
+    semanticsLabel: String? = null
 ) {
     val clamped = fraction.coerceIn(0f, 1f)
     val litCount = (clamped * segments).toInt().let { count ->
@@ -311,7 +323,13 @@ fun SegmentedMeter(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(segmentHeight),
+            .height(segmentHeight)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f)
+                if (semanticsLabel != null) {
+                    contentDescription = semanticsLabel
+                }
+            },
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         for (i in 0 until segments) {
@@ -344,7 +362,8 @@ fun VerticalSegmentedLadder(
     modifier: Modifier = Modifier,
     segments: Int = 9,
     width: Dp = 20.dp,
-    height: Dp = 76.dp
+    height: Dp = 76.dp,
+    semanticsLabel: String? = null
 ) {
     val clamped = fraction.coerceIn(0f, 1f)
     val litCount = (clamped * segments).toInt().let { count ->
@@ -354,10 +373,15 @@ fun VerticalSegmentedLadder(
     Column(
         modifier = modifier
             .width(width)
-            .height(height),
+            .height(height)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f)
+                if (semanticsLabel != null) {
+                    contentDescription = semanticsLabel
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // Render top-to-bottom so highest segments are at the top
         for (row in (segments - 1) downTo 0) {
             val segFraction = (row + 1).toFloat() / segments.toFloat()
             val zoneColor = when {
@@ -387,7 +411,8 @@ enum class TactileKeyVariant {
 }
 
 /**
- * Teenage Engineering (OP-1 / K.O. II) style mechanical pushbutton with hard stepped 3D lip.
+ * Teenage Engineering (OP-1 / K.O. II) style mechanical pushbutton with hard stepped 3D lip
+ * and velocity-continuous spring depression.
  */
 @Composable
 fun TactileKey(
@@ -397,6 +422,7 @@ fun TactileKey(
     indexTag: String? = null,
     subLabel: String? = null,
     icon: ImageVector? = null,
+    contentDescription: String? = null,
     variant: TactileKeyVariant = TactileKeyVariant.CHARCOAL,
     isActive: Boolean = false,
     enabled: Boolean = true,
@@ -406,44 +432,35 @@ fun TactileKey(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val reducedMotion = rememberReducedMotion()
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberXCanHaptics()
     val density = LocalDensity.current
 
-    LaunchedEffect(isPressed) {
-        if (isPressed && enabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    var wasPressed by remember { mutableStateOf(false) }
+    SideEffect {
+        if (isPressed && !wasPressed && enabled) {
+            haptics.tick()
         }
+        wasPressed = isPressed
     }
 
     val depressPx = with(density) { XCanTokens.KeyDepressOffset.toPx() }
     val translationY by animateFloatAsState(
         targetValue = if ((isPressed || isActive) && !reducedMotion) depressPx else 0f,
-        animationSpec = tween(durationMillis = XCanDuration.KeyPress, easing = XCanEasing.EaseOut),
+        animationSpec = if (reducedMotion) snap() else XCanSprings.keyPress(),
         label = "keyDepress"
     )
 
-    val (faceColor, textColor, borderColor, lipColor) = when {
-        variant == TactileKeyVariant.VERMILION -> Quad(Vermilion, ChassisLowest, VermilionRim, VermilionRim)
-        variant == TactileKeyVariant.AMBER -> Quad(Amber, ChassisLowest, AmberRim, AmberRim)
-        variant == TactileKeyVariant.CHALK || isActive -> Quad(
-            if (isActive && variant == TactileKeyVariant.CHARCOAL) ChassisHigh else Chalk,
-            if (isActive && variant == TactileKeyVariant.CHARCOAL) Vermilion else ChassisLowest,
-            if (isActive && variant == TactileKeyVariant.CHARCOAL) Vermilion else ChalkPlateDim,
-            KeyLipDark
-        )
-        else -> Quad(ChassisContainer, Chalk, GridGrayBright, KeyLipDark)
-    }
-
+    val (faceColor, textColor, borderColor, lipColor) = resolveKeyPalette(variant, isActive)
     val alpha = if (enabled) 1f else XCanTokens.ButtonDisabledAlpha
     val shape = RoundedCornerShape(XCanTokens.CornerSmall)
 
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer { this.alpha = alpha }
             .padding(bottom = XCanTokens.KeyLipHeight),
         propagateMinConstraints = true
     ) {
-        // Mechanical bottom lip
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -452,9 +469,15 @@ fun TactileKey(
                 .background(lipColor)
         )
 
-        // Actuated keycap face
         val faceMod = Modifier
             .let { if (testTag != null) it.testTag(testTag) else it }
+            .let {
+                if (contentDescription != null) {
+                    it.semantics { this.contentDescription = contentDescription }
+                } else {
+                    it
+                }
+            }
             .graphicsLayer { this.translationY = translationY }
             .clip(shape)
             .background(faceColor)
@@ -468,53 +491,232 @@ fun TactileKey(
             )
             .padding(
                 horizontal = if (compact) 8.dp else 10.dp,
-                vertical = if (compact) 6.dp else 9.dp
+                vertical = if (compact) 7.dp else 10.dp
             )
 
-        Column(
-            modifier = faceMod,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            if (indexTag != null) {
-                Text(
-                    text = indexTag.uppercase(),
-                    style = TelemetryType.LabelSm,
-                    color = if (variant == TactileKeyVariant.CHARCOAL && !isActive) SubGridText else textColor.copy(alpha = 0.75f),
-                    maxLines = 1
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = textColor,
-                        modifier = Modifier.size(if (compact) 14.dp else 16.dp)
-                    )
+        KeyFaceContent(
+            label = label,
+            indexTag = indexTag,
+            subLabel = subLabel,
+            icon = icon,
+            variant = variant,
+            isActive = isActive,
+            compact = compact,
+            textColor = textColor,
+            modifier = faceMod
+        )
+    }
+}
+
+/**
+ * Deliberate press-and-hold mechanical hazard button (`1.2s` linear wipe, fast spring snap-back on release).
+ */
+@Composable
+fun TactileHoldKey(
+    label: String,
+    onHoldComplete: () -> Unit,
+    modifier: Modifier = Modifier,
+    holdLabel: String = "HOLD TO CONFIRM",
+    indexTag: String? = null,
+    subLabel: String? = null,
+    icon: ImageVector? = null,
+    variant: TactileKeyVariant = TactileKeyVariant.VERMILION,
+    holdDurationMs: Long = 1200L,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    testTag: String? = null
+) {
+    val reducedMotion = rememberReducedMotion()
+    val haptics = rememberXCanHaptics()
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
+    var isHolding by remember { mutableStateOf(false) }
+    val holdProgress = remember { Animatable(0f) }
+
+    val depressPx = with(density) { XCanTokens.KeyDepressOffset.toPx() }
+    val translationY by animateFloatAsState(
+        targetValue = if (isHolding && !reducedMotion) depressPx else 0f,
+        animationSpec = if (reducedMotion) snap() else XCanSprings.keyPress(),
+        label = "holdKeyDepress"
+    )
+
+    val (faceColor, textColor, borderColor, lipColor) = resolveKeyPalette(variant, isActive = false)
+    val alpha = if (enabled) 1f else XCanTokens.ButtonDisabledAlpha
+    val shape = RoundedCornerShape(XCanTokens.CornerSmall)
+    val fillOverlayColor = if (variant == TactileKeyVariant.VERMILION) {
+        Chalk.copy(alpha = 0.28f)
+    } else {
+        Vermilion.copy(alpha = 0.35f)
+    }
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .graphicsLayer { this.alpha = alpha }
+            .padding(bottom = XCanTokens.KeyLipHeight),
+        propagateMinConstraints = true
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { this.translationY = with(density) { XCanTokens.KeyLipHeight.toPx() } }
+                .clip(shape)
+                .background(lipColor)
+        )
+
+        val faceMod = Modifier
+            .let { if (testTag != null) it.testTag(testTag) else it }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!enabled) disabled()
+                onClick(label = label) {
+                    if (enabled) {
+                        haptics.confirm()
+                        onHoldComplete()
+                        true
+                    } else {
+                        false
+                    }
                 }
-                Text(
-                    text = label,
-                    style = if (compact) TelemetryType.LabelMd else TelemetryType.LabelLg,
-                    color = textColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            }
+            .graphicsLayer { this.translationY = translationY }
+            .clip(shape)
+            .background(faceColor)
+            .drawWithContent {
+                drawContent()
+                val progress = holdProgress.value
+                if (progress > 0f) {
+                    clipRect(right = size.width * progress) {
+                        drawRect(color = fillOverlayColor)
+                    }
+                }
+            }
+            .border(XCanTokens.BorderHairline, borderColor, shape)
+            .pointerInput(enabled, holdDurationMs) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    isHolding = true
+                    haptics.tick()
+                    var completed = false
+                    val holdJob = scope.launch {
+                        holdProgress.snapTo(0f)
+                        holdProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = holdDurationMs.toInt(),
+                                easing = LinearEasing
+                            )
+                        )
+                        completed = true
+                        isHolding = false
+                        haptics.confirm()
+                        holdProgress.snapTo(0f)
+                        onHoldComplete()
+                    }
+                    waitForUpOrCancellation()
+                    if (!completed) {
+                        holdJob.cancel()
+                        isHolding = false
+                        scope.launch {
+                            holdProgress.animateTo(
+                                targetValue = 0f,
+                                animationSpec = XCanSprings.defaultUi()
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(
+                horizontal = if (compact) 8.dp else 10.dp,
+                vertical = if (compact) 7.dp else 10.dp
+            )
+
+        KeyFaceContent(
+            label = if (isHolding) holdLabel else label,
+            indexTag = indexTag,
+            subLabel = subLabel,
+            icon = icon,
+            variant = variant,
+            isActive = false,
+            compact = compact,
+            textColor = textColor,
+            modifier = faceMod
+        )
+    }
+}
+
+@Composable
+private fun KeyFaceContent(
+    label: String,
+    indexTag: String?,
+    subLabel: String?,
+    icon: ImageVector?,
+    variant: TactileKeyVariant,
+    isActive: Boolean,
+    compact: Boolean,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        if (indexTag != null) {
+            Text(
+                text = indexTag.uppercase(),
+                style = TelemetryType.LabelSm,
+                color = if (variant == TactileKeyVariant.CHARCOAL && !isActive) SubGridText else textColor.copy(alpha = 0.75f),
+                maxLines = 1
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = textColor,
+                    modifier = Modifier.size(if (compact) 14.dp else 16.dp)
                 )
             }
-            if (subLabel != null) {
-                Text(
-                    text = subLabel.uppercase(),
-                    style = TelemetryType.LabelSm,
-                    color = textColor.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = label,
+                style = if (compact) TelemetryType.LabelMd else TelemetryType.LabelLg,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (subLabel != null) {
+            Text(
+                text = subLabel.uppercase(),
+                style = TelemetryType.LabelSm,
+                color = textColor.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
+}
+
+private fun resolveKeyPalette(
+    variant: TactileKeyVariant,
+    isActive: Boolean
+): Quad<Color, Color, Color, Color> = when {
+    variant == TactileKeyVariant.VERMILION -> Quad(Vermilion, ChassisLowest, VermilionRim, VermilionRim)
+    variant == TactileKeyVariant.AMBER -> Quad(Amber, ChassisLowest, AmberRim, AmberRim)
+    variant == TactileKeyVariant.CHALK || isActive -> Quad(
+        if (isActive && variant == TactileKeyVariant.CHARCOAL) ChassisHigh else Chalk,
+        if (isActive && variant == TactileKeyVariant.CHARCOAL) Vermilion else ChassisLowest,
+        if (isActive && variant == TactileKeyVariant.CHARCOAL) Vermilion else ChalkPlateDim,
+        KeyLipDark
+    )
+    else -> Quad(ChassisContainer, Chalk, GridGrayBright, KeyLipDark)
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
@@ -600,7 +802,7 @@ fun LinkFooterStrip(
     val dotColor = if (isConnected) RacingGreen else SubGridText
     val linkTitle = if (isConnected) {
         val proto = protocolLabel?.takeIf { it.isNotBlank() } ?: "CAN 500K"
-        val volt = supplyVoltage?.let { String.format(Locale.US, " // %.1fV", it) }.orEmpty()
+        val volt = supplyVoltage?.let { String.format(Locale.US, " · %.1fV", it) }.orEmpty()
         "[OBD-II LIVE LINK: $proto$volt]"
     } else {
         "[OBD-II LINK: STANDBY / OFFLINE]"

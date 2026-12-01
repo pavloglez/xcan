@@ -171,7 +171,8 @@ class DashboardScreenTest {
         composeTestRule.onNodeWithText("-0.34s").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_mark_lap").performClick()
         assertTrue(lapMarked)
-        composeTestRule.onNodeWithTag("btn_pit_in").performClick()
+        composeTestRule.onNodeWithTag("btn_exit_track_top").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_exit_track_top").performClick()
         assertTrue(pitClicked)
     }
 

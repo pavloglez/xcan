@@ -3,13 +3,13 @@ package com.pavloglez.xcan.feature.dashboard.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material3.Text
@@ -33,6 +33,7 @@ import com.pavloglez.xcan.core.ui.components.SegmentedMeter
 import com.pavloglez.xcan.core.ui.components.StatusPill
 import com.pavloglez.xcan.core.ui.components.TactileKey
 import com.pavloglez.xcan.core.ui.components.TactileKeyVariant
+import com.pavloglez.xcan.core.ui.components.rememberXCanHaptics
 import com.pavloglez.xcan.core.ui.theme.Amber
 import com.pavloglez.xcan.core.ui.theme.Chalk
 import com.pavloglez.xcan.core.ui.theme.ChassisLowest
@@ -55,6 +56,7 @@ fun TrackModeContent(
     onPitIn: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberXCanHaptics()
     val sensors = state.telemetry?.sensors.orEmpty()
     val rpm = sensors[ObdConstants.PID_ENGINE_RPM]
     val rawSpeedKmh = sensors[ObdConstants.PID_VEHICLE_SPEED] ?: state.geoFix?.speedKmh
@@ -86,7 +88,7 @@ fun TrackModeContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(XCanTokens.GridGutter)
     ) {
-        // 1. TOP TRACK BANNER & LAP DELTA
+        // 1. TOP TRACK BANNER, ESCAPE HATCH & LAP DELTA
         ChassisPanel(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -94,15 +96,27 @@ fun TrackModeContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StatusPill(
-                        label = "TRACK MODE",
-                        dotColor = Vermilion,
-                        pulsing = true,
-                        accentColor = Vermilion
-                    )
-                    StatusPill(
-                        label = "CIRCUIT",
-                        value = String.format(Locale.US, "LAP %02d", state.trackSession.currentLapNumber)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatusPill(
+                            label = "TRACK MODE",
+                            dotColor = Vermilion,
+                            pulsing = true,
+                            accentColor = Vermilion
+                        )
+                        StatusPill(
+                            label = "CIRCUIT",
+                            value = String.format(Locale.US, "LAP %02d", state.trackSession.currentLapNumber)
+                        )
+                    }
+                    TactileKey(
+                        label = "EXIT TRACK",
+                        icon = Icons.Filled.Close,
+                        compact = true,
+                        testTag = "btn_exit_track_top",
+                        onClick = onPitIn
                     )
                 }
 
@@ -188,7 +202,8 @@ fun TrackModeContent(
                     segmentHeight = 18.dp,
                     normalColor = RacingGreen,
                     warningStartFraction = 0.55f,
-                    dangerStartFraction = 0.84f
+                    dangerStartFraction = 0.84f,
+                    semanticsLabel = "Tachometer Shift Array"
                 )
 
                 Row(
@@ -325,7 +340,6 @@ fun TrackModeContent(
                     )
                 }
 
-                // Throttle + Live G-Force
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -343,7 +357,8 @@ fun TrackModeContent(
                 SegmentedMeter(
                     fraction = (tps ?: 0f) / 100f,
                     segments = 10,
-                    segmentHeight = 10.dp
+                    segmentHeight = 10.dp,
+                    semanticsLabel = "Throttle Input"
                 )
             }
         }
@@ -359,7 +374,10 @@ fun TrackModeContent(
                 icon = Icons.Filled.Flag,
                 variant = TactileKeyVariant.VERMILION,
                 testTag = "btn_mark_lap",
-                onClick = onMarkLap,
+                onClick = {
+                    haptics.confirm()
+                    onMarkLap()
+                },
                 modifier = Modifier.weight(1.3f)
             )
             TactileKey(
@@ -417,7 +435,8 @@ private fun VitalMiniCell(
             fraction = fraction,
             segments = 6,
             segmentHeight = 6.dp,
-            normalColor = if (isAlert) Vermilion else Color(0xFFE8E8E6)
+            normalColor = if (isAlert) Vermilion else Color(0xFFE8E8E6),
+            semanticsLabel = label
         )
     }
 }
